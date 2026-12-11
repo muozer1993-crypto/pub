@@ -149,6 +149,18 @@ svg{display:block}
 .tomb.num{--cross:0}
 .tomb.num.ok{opacity:.3;transform:translateY(8px);transition:opacity .15s,transform .15s}
 .tomb.num.bad span{color:var(--red)}
+.rise{position:absolute;inset:0;display:grid;place-items:center;padding-bottom:40px}
+.cof{height:min(66%,300px);width:auto;overflow:visible}
+.cof .lid{transform-box:fill-box;transform-origin:50% 100%;transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
+.cof .lid.open{transform:translateY(-62%) rotate(-16deg)}
+.arw{position:absolute;left:50%;bottom:14px;width:44px;margin-left:-22px;animation:upup .8s ease-in infinite}
+@keyframes upup{0%{transform:translateY(12px);opacity:.2}60%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
+.both{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:center;padding:14px 14px 64px}
+.pad{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#3b0d45,#1a0824);box-shadow:inset 0 0 0 3px #ff2e8888,0 0 24px #ff2e8833}
+.pad svg{width:56%;height:56%}
+.pad.on{background:radial-gradient(#ff2e88,#7a0f45);box-shadow:inset 0 0 0 3px #fff,0 0 34px var(--pink)}
+.hbar{position:absolute;left:14px;right:14px;bottom:22px;height:14px;border-radius:7px;background:#ffffff14;overflow:hidden}
+.hbar i{display:block;height:100%;background:var(--cyan);transform:scaleX(0);transform-origin:left}
 .pour{position:absolute;inset:0;display:grid;place-items:center;padding-bottom:28px}
 .gob{height:min(88%,430px);width:auto;max-width:92%}
 .str{opacity:0}.pour.on .str{opacity:1}
@@ -198,7 +210,7 @@ input.nm{min-height:48px;padding:0 10px;border-radius:10px;border:2px solid var(
 .dlg h3{margin:0 0 8px;font:900 30px/1.1 var(--goth);color:var(--pink)}
 .dlg p{margin:0 0 6px;color:var(--dim)}
 
-@media (prefers-reduced-motion:reduce){.grid i,.logo,.ring,.skull,.road i,.hand svg,.flm,.red,.bat g{animation:none!important}.cue.on b,.ovl.on b{animation:none}.scr{transition:none}}
+@media (prefers-reduced-motion:reduce){.grid i,.logo,.ring,.skull,.road i,.hand svg,.flm,.red,.bat g,.arw{animation:none!important}.cue.on b,.ovl.on b{animation:none}.scr{transition:none}}
 </style>
 </head>
 <body>
@@ -459,6 +471,9 @@ const POUR = (z0, z1) => {
 <path d="M22 ${y1}H138M22 ${y0}H138" stroke="#35f0ff" stroke-width="2.5" stroke-dasharray="7 5"/>
 <path d="M80 200V246" stroke="#f6ecf4" stroke-width="6"/><path d="M50 266Q80 240 110 266z" fill="#f6ecf4"/></svg>`;
 };
+const COFFIN = '<svg class="cof" viewBox="0 0 120 200" aria-hidden="true"><ellipse cx="60" cy="194" rx="50" ry="5" fill="#000" opacity=".5"/><path d="M38 6H82L108 52L94 190H26L12 52z" fill="#140818" stroke="#ff2e88" stroke-width="2.5" stroke-linejoin="round"/><use href="#s-skull" x="28" y="44" width="64" height="64"/><g class="lid"><path d="M38 6H82L108 52L94 190H26L12 52z" fill="#3b2a4a" stroke="#ff2e88" stroke-width="2.5" stroke-linejoin="round"/><path d="M82 6L108 52L94 190H80L92 52z" fill="#2a1d37"/><path d="M60 52v62M42 74h36" stroke="#1d1226" stroke-width="7" stroke-linecap="round"/><path d="M19 50L40 11" stroke="#9b86ad" stroke-width="2.5" stroke-linecap="round"/></g></svg>';
+const CHEV = '<svg class="arw" viewBox="0 0 40 60" aria-hidden="true"><path d="M6 26 20 12 34 26M6 46 20 32 34 46" stroke="#35f0ff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const coarse = matchMedia('(any-pointer: coarse)').matches;
 function sprite(host, cls, x, y, w, h, html) {
   const el = document.createElement('div'); el.className = 'spr ' + cls;
   el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
@@ -698,6 +713,39 @@ const GAMES = [
           draw();
         }
       };
+    } },
+  { id: 'rise', cue: 'SWIPE UP!', sub: 'raise the dead', base: 3.0, death: 'let the dead sleep',
+    init(c) {
+      c.el.innerHTML = `<div class="rise">${COFFIN}</div>${CHEV}`;
+      const lid = c.el.querySelector('.lid'), need = Math.max(50, c.h * .12);
+      let y0 = null, x0 = 0;
+      const check = e => {
+        if (y0 == null || !c.live) return;
+        const dy = e.clientY - y0, dx = e.clientX - x0;
+        if (dy < -need && -dy > Math.abs(dx)) { y0 = null; lid.classList.add('open'); burst(c.el, c.w / 2, c.h * .35, '#ffd36b'); c.win(); }
+      };
+      c.raw(c.el, 'pointerdown', e => { y0 = e.clientY; x0 = e.clientX; });
+      c.raw(c.el, 'pointermove', check);
+      c.raw(c.el, 'pointerup', e => { check(e); y0 = null; });
+      c.raw(c.el, 'pointercancel', () => { y0 = null; });
+      return { key(k) { if (k === 'ArrowUp' && c.live) { lid.classList.add('open'); c.win(); } } };
+    } },
+  { id: 'both', cue: 'HOLD BOTH!', sub: 'put the drink down', base: 3.4, touch: true, death: 'only had one free hand',
+    init(c) {
+      const need = .7;
+      c.el.innerHTML = `<div class="both"><div class="pad">${use('s-skull')}</div><div class="pad">${use('s-skull')}</div></div><div class="hbar"><i></i></div>`;
+      const pads = [...c.el.querySelectorAll('.pad')], bar = c.el.querySelector('.hbar i'), held = [new Set(), new Set()];
+      let acc = 0;
+      pads.forEach((p, k) => c.raw(p, 'pointerdown', e => { held[k].add(e.pointerId); p.classList.add('on'); }));
+      const up = e => { for (const k of [0, 1]) { held[k].delete(e.pointerId); pads[k].classList.toggle('on', held[k].size > 0); } };
+      c.raw(c.el, 'pointerup', up); c.raw(c.el, 'pointercancel', up);
+      return {
+        tick(dt) {
+          if (!held[0].size || !held[1].size) return;
+          acc += dt; bar.style.transform = `scaleX(${Math.min(1, acc / need)})`;
+          if (acc >= need) c.win();
+        }
+      };
     } }
 ];
 
@@ -724,7 +772,7 @@ function showBig(lines, cls, sub) {
 function flashIt(col) { if (reduce) return; flash.style.background = col; flash.animate([{ opacity: .35 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' }); }
 
 function drawGame() {
-  const pool = GAMES.filter(g => !S.broken.has(g.id));
+  const pool = GAMES.filter(g => !S.broken.has(g.id) && (coarse || !g.touch));
   if (S.only) { const g = pool.find(x => x.id === S.only); if (g) return g; }
   S.bag = S.bag.filter(g => !S.broken.has(g.id));
   if (!S.bag.length) S.bag = shuffle(pool.slice());
@@ -919,7 +967,7 @@ scr.game.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault
 document.addEventListener('gesturestart', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (at !== 'game' || !S.c || S.c.done || e.repeat) return;
-  if (S.inst.key && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { if (S.c.live) S.inst.key(e.key); return; }
+  if (S.inst.key && e.key.startsWith('Arrow')) { e.preventDefault(); if (S.c.live) S.inst.key(e.key); return; }
   if (e.key !== ' ' && e.key !== 'Enter') return;
   e.preventDefault();
   const r = stage.getBoundingClientRect();
