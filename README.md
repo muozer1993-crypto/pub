@@ -7,7 +7,7 @@ they have about three seconds to do it, and every miss blows out one of three ca
 a cause of death and a place in the crypt, which is the night's leaderboard saved on that phone. Then they pass it on.
 
 - One self-contained `index.html`. No build step, no dependencies beyond Google Fonts.
-- 11 microgames; the pace speeds up every 4 wins.
+- 13 microgames; the pace speeds up every 4 wins. The two-thumb game only appears on touch screens.
 - Touch first, with keyboard fallbacks (Space/Enter, arrow keys) for desktop.
 - Scores stay in `localStorage` on the device.
 

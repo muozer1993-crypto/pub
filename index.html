@@ -25,6 +25,7 @@ svg{display:block}
 #cab::after{content:'';position:absolute;inset:0;z-index:70;pointer-events:none;background:repeating-linear-gradient(#0000 0 2px,#00000026 2px 3px),radial-gradient(130% 100% at 50% 45%,#0000 62%,#000b)}
 .scr{position:absolute;inset:0;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s linear .25s}
 .scr.on{opacity:1;visibility:visible;transition:opacity .25s}
+.scr.wait,.dlg.wait button,.alias.lock{pointer-events:none}
 
 /* buttons */
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 18px;border-radius:14px;font:700 17px/1.1 var(--ui);background:var(--pink);color:#1d0012;box-shadow:inset 0 -4px 0 #0000004d,0 0 24px #ff2e8866;transition:transform .08s}
@@ -113,7 +114,7 @@ svg{display:block}
 .ritual{position:absolute;left:50%;top:45%;width:min(78vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center}
 .ring{position:absolute;inset:0;width:100%;height:100%;animation:spin 10s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.eye{position:relative;width:74%;height:auto}
+.ritual .eye{position:relative;width:74%;height:auto}
 .cnt{position:absolute;left:0;right:0;bottom:6%;text-align:center;color:var(--dim);font-weight:700}
 .cnt b{margin-right:6px;font:400 46px/1 var(--shout);color:#fff}
 .bat path{fill:#26102f;stroke:var(--pink);stroke-width:1.7;stroke-linejoin:round}
@@ -156,7 +157,7 @@ svg{display:block}
 .arw{position:absolute;left:50%;bottom:14px;width:44px;margin-left:-22px;animation:upup .8s ease-in infinite}
 @keyframes upup{0%{transform:translateY(12px);opacity:.2}60%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
 .both{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:center;padding:14px 14px 64px}
-.pad{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#3b0d45,#1a0824);box-shadow:inset 0 0 0 3px #ff2e8888,0 0 24px #ff2e8833}
+.pad{width:100%;max-width:min(100%,38vh);justify-self:center;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#3b0d45,#1a0824);box-shadow:inset 0 0 0 3px #ff2e8888,0 0 24px #ff2e8833}
 .pad svg{width:56%;height:56%}
 .pad.on{background:radial-gradient(#ff2e88,#7a0f45);box-shadow:inset 0 0 0 3px #fff,0 0 34px var(--pink)}
 .hbar{position:absolute;left:14px;right:14px;bottom:22px;height:14px;border-radius:7px;background:#ffffff14;overflow:hidden}
@@ -168,10 +169,11 @@ svg{display:block}
 
 /* results */
 #over{text-align:center}
-.ovr{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow-y:auto;padding-block:6px}
+.ovr{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;overflow-y:auto;padding-block:6px}
+.ovr>:first-child{margin-top:auto}.ovr>:last-child{margin-bottom:auto}
 .cause{margin:0;color:var(--red);font-weight:700;font-size:15px;max-width:34ch}
 .fin{display:flex;flex-direction:column;align-items:center}
-.fin b{font:400 clamp(84px,28vw,132px)/.9 var(--shout);color:#fff;text-shadow:0 0 26px #ff2e8899}
+.fin b{font:400 clamp(64px,min(28vw,16vh),132px)/.9 var(--shout);color:#fff;text-shadow:0 0 26px #ff2e8899}
 .fin span{color:var(--dim);font-size:14px}
 .rtitle{margin:8px 0 0;font:900 clamp(32px,10vw,44px)/1.05 var(--goth);color:var(--pink);text-shadow:0 0 18px #ff2e8866}
 .quip{margin:0;max-width:32ch;color:var(--ink);opacity:.85}
@@ -210,6 +212,7 @@ input.nm{min-height:48px;padding:0 10px;border-radius:10px;border:2px solid var(
 .dlg h3{margin:0 0 8px;font:900 30px/1.1 var(--goth);color:var(--pink)}
 .dlg p{margin:0 0 6px;color:var(--dim)}
 
+@media (max-height:500px){.scene,.hand{display:none}.logo{margin-top:0}#title,#handoff{overflow-y:auto}}
 @media (prefers-reduced-motion:reduce){.grid i,.logo,.ring,.skull,.road i,.hand svg,.flm,.red,.bat g,.arw{animation:none!important}.cue.on b,.ovl.on b{animation:none}.scr{transition:none}}
 </style>
 </head>
@@ -536,7 +539,7 @@ const GAMES = [
     } },
   { id: 'stop', cue: 'STOP IN THE PINK!', sub: 'tap anywhere to freeze the needle', base: 3.4, death: 'missed the pink',
     init(c) {
-      const zw = .26 - .11 * c.d, zx = R(.04, .96 - zw), f = .6 * c.speed ** .85 + .25 * c.d, ph = Math.random();
+      const zw = .26 - .06 * c.d, zx = R(.04, .96 - zw), f = Math.min(.6 * c.speed ** .5, (zw + .02) / (2 * .18)), ph = Math.random();
       c.el.innerHTML = `<div class="meter"><div class="lbl"><span>−∞</span><span>void</span><span>0 dB</span></div><div class="trk"><i class="zone" style="left:${zx * 100}%;width:${zw * 100}%"></i><b class="ndl"></b></div><div class="tk">${'<i></i>'.repeat(21)}</div></div>`;
       const trk = c.el.querySelector('.trk'), ndl = c.el.querySelector('.ndl'), W = trk.clientWidth;
       const pos = t => { const x = (t * f + ph) % 1; return x < .5 ? x * 2 : 2 - x * 2; };
@@ -568,6 +571,7 @@ const GAMES = [
       const n = RI(3, 5 + Math.round(c.d * 3)), set = new Set([n]);
       while (set.size < 3) { const o = n + pick([-2, -1, 1, 2]); if (o > 0) set.add(o); }
       const opts = [...set].sort((a, b) => a - b), s = 60, bh = s * .56, H = Math.max(bh + 20, c.h - 112);
+      c.dur += .25 * Math.max(0, n - 5);
       c.el.innerHTML = `<div class="ans">${opts.map(v => `<button tabindex="-1" data-v="${v}">${v}</button>`).join('')}</div>`;
       const bats = place({ w: c.w, h: H }, n, s, bh, 6).map(p => {
         const a = R(0, 6.283), v = R(45, 90) * c.speed ** .5;
@@ -584,6 +588,10 @@ const GAMES = [
             b.x += b.vx * dt; b.y += b.vy * dt;
             if (b.x < 0 || b.x > c.w - s) { b.vx *= -1; b.x = clamp(b.x, 0, c.w - s); }
             if (b.y < 0 || b.y > H - bh) { b.vy *= -1; b.y = clamp(b.y, 0, H - bh); }
+          }
+          for (let i = 0; i < bats.length; i++) for (let j = i + 1; j < bats.length; j++) {
+            const a = bats[i], b = bats[j], dx = b.x - a.x, dy = b.y - a.y;
+            if (Math.abs(dx) < s * .85 && Math.abs(dy) < bh * .85 && (b.vx - a.vx) * dx + (b.vy - a.vy) * dy < 0) { [a.vx, b.vx] = [b.vx, a.vx]; [a.vy, b.vy] = [b.vy, a.vy]; }
           }
           draw();
         },
@@ -653,6 +661,7 @@ const GAMES = [
     init(c) {
       const zh = .18 - .06 * c.d, z1 = R(.6, .86), z0 = z1 - zh, rate = .5 * c.speed ** .75;
       let L = 0, down = 0;
+      const inZone = () => L >= z0 - .01 && L <= z1 + .02;
       c.el.innerHTML = `<div class="pour">${POUR(z0, z1)}</div><p class="hint">hold anywhere</p>`;
       const wrap = c.el.querySelector('.pour'), liq = c.el.querySelector('.liq'), str = c.el.querySelector('.str');
       const draw = () => {
@@ -663,7 +672,7 @@ const GAMES = [
       const up = () => {
         if (!down) return;
         down--;
-        if (!down && c.live && L >= z0 && L <= z1) c.win();
+        if (!down && c.live && inZone()) c.win();
       };
       c.raw(c.el, 'pointerup', up); c.raw(c.el, 'pointercancel', up);
       const inst = {
@@ -675,7 +684,7 @@ const GAMES = [
             if (L > z1 + .02) { wrap.classList.add('spill'); sfx.spill(); c.lose('spilled the potion'); }
           }
         },
-        timeout: () => L >= z0 && L <= z1,
+        timeout: inZone,
         end() { wrap.classList.remove('on'); }
       };
       return inst;
@@ -756,9 +765,11 @@ for (const el of document.querySelectorAll('.scr')) scr[el.id] = el;
 let at = 'title', stage = $('#stage'), raf = 0, lastT = 0, cryptFrom = 'title';
 const cue = $('#cue'), cueB = $('#cueB'), cueS = $('#cueS'), fuse = $('#fuse'), stamp = $('#stamp'), big = $('#big'), flash = $('#flash'), scoreEl = $('#score'), candles = $('#candles');
 
+function guard(el, ms) { el.classList.add('wait'); clearTimeout(el._w); el._w = setTimeout(() => el.classList.remove('wait'), ms); }
 function show(id) {
   for (const k in scr) { scr[k].classList.toggle('on', k === id); scr[k].inert = k !== id; }
   at = id;
+  if (id !== 'game') guard(scr[id], id === 'handoff' ? 800 : 550);
 }
 function renderCandles() {
   candles.innerHTML = [0, 1, 2].map(i => `<span class="cd${i >= S.lives ? ' out' : ''}">${CANDLE}</span>`).join('');
@@ -899,7 +910,7 @@ function finish() {
   $('#nm').textContent = e.name; $('#nm').hidden = false; $('#nmIn').hidden = true;
   renderRank(); renderChips();
   show('over');
-  const a = $('#acts'); a.classList.add('lock'); setTimeout(() => a.classList.remove('lock'), 1200);
+  for (const el of [$('#acts'), $('.alias')]) { el.classList.add('lock'); setTimeout(() => el.classList.remove('lock'), 1200); }
 }
 function renderRank() {
   const list = tonight(), i = list.findIndex(x => S.entry && x.id === S.entry.id), n = list.length;
@@ -928,16 +939,20 @@ function renderCrypt() {
     ? list.slice(0, 50).map((e, i) => `<li class="${S.entry && e.id === S.entry.id ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="who"><b>${esc(e.name)}</b><small>${esc(e.title || '')}</small></span><span class="pts">${e.score | 0}</span></li>`).join('')
     : '<li class="empty">No souls yet. Accept the curse and be the first.</li>';
 }
-function openCrypt(from) { cryptFrom = from; renderCrypt(); show('crypt'); }
+function openCrypt(from) {
+  cryptFrom = from; renderCrypt(); show('crypt');
+  const b = $('#board'), me = b.querySelector('.me');
+  b.scrollTop = me ? me.offsetTop - b.offsetTop - (b.clientHeight - me.offsetHeight) / 2 : 0;
+}
 function toHandoff() {
   commitName();
   const top = tonight()[0];
-  $('#beat').innerHTML = top ? `Score to beat: ${top.score | 0}, set by ${esc(top.name)}` : '';
+  $('#beat').innerHTML = !top ? '' : top.score > 0 ? `Score to beat: ${top.score | 0}, set by ${esc(top.name)}` : 'Score to beat: anything above zero.';
   show('handoff');
 }
 function renderSnd() { const b = $('#snd'); b.classList.toggle('off', !!opts.muted); b.setAttribute('aria-label', opts.muted ? 'Sound off' : 'Sound on'); }
 let onYes = null;
-function ask(text, yes) { $('#dlgP').textContent = text; onYes = yes; $('#dlg').hidden = false; $('#dlgNo').focus(); }
+function ask(text, yes) { $('#dlgP').textContent = text; onYes = yes; $('#dlg').hidden = false; guard($('#dlg'), 450); $('#dlgNo').focus(); }
 
 /* ---------- wiring ---------- */
 $('#go').addEventListener('click', startRun);
