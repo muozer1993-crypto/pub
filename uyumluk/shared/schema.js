@@ -190,8 +190,7 @@ export function sanitizeQuestion(input, used = new Set(), usedOpt = new Set()) {
     if (type === 'multi') {
       const n = q.options.length;
       q.minPicks = int(src.minPicks, 0, n, 0);
-      q.maxPicks = int(src.maxPicks, 0, n, 0); // 0 = no limit
-      if (q.maxPicks && q.maxPicks < q.minPicks) q.maxPicks = q.minPicks;
+      q.maxPicks = int(src.maxPicks, 0, n, 0); // 0 = no limit; max < min is left for validateQuiz to report
       q.noneVibe = int(src.noneVibe, VIBE_MIN, VIBE_MAX, 0);
     }
   } else if (type === 'number') {
@@ -493,6 +492,7 @@ export function validateQuiz(quiz) {
     }
     if (q.type === 'number' && q.importance > 0) {
       if (q.ideal[0] <= q.min && q.ideal[1] >= q.max) W(i, 'ideal aralık her şeyi kapsıyor: bu soru uyumu etkilemez');
+      else if (!idealReachable(q)) W(i, 'ideal aralığa adımlarla ulaşılamıyor: hiçbir cevap tam puan alamaz. adımı ya da ideali değiştir', 'step');
     }
   });
   safetyChecks(quiz, E, W);
@@ -544,6 +544,15 @@ export function attemptOrder(quiz, seed) {
 
 // ---------------------------------------------------------------------------
 // answers
+
+/** True when some value a solver can enter (min + k*step, or max) lies inside the ideal range. */
+export function idealReachable(q) {
+  const eps = 1e-9;
+  if (q.max >= q.ideal[0] - eps && q.max <= q.ideal[1] + eps) return true;
+  const k = Math.max(0, Math.ceil((q.ideal[0] - q.min) / q.step - eps));
+  const first = round6(q.min + k * q.step);
+  return first <= q.ideal[1] + eps && first <= q.max + eps;
+}
 
 export function snapNumber(q, x) {
   const k = Math.round((x - q.min) / q.step);
