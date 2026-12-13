@@ -2770,6 +2770,26 @@ textarea::placeholder {
 
 
 /* @@slot:lint */
+.b-health { padding: 14px 16px; }
+.b-health .b-health-title { font-size: 1rem; margin: 0 0 6px; }
+.b-health-range { margin: 0 0 8px; }
+.b-health-range b { font-variant-numeric: tabular-nums; }
+.b-health-bar { position: relative; height: 8px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); overflow: hidden; margin-bottom: 10px; }
+.b-health-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: 99px; background: linear-gradient(90deg, #f0a24a, var(--accent)); transition: left 0.25s, width 0.25s; }
+.lint-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lint-item { font-size: 0.92rem; line-height: 1.35; }
+.lint-item a { color: inherit; text-decoration: none; display: inline; }
+.lint-item a:hover, .lint-item a:focus-visible { text-decoration: underline; }
+.lint-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: var(--line2); }
+.lint-warn .lint-dot { background: #e8a33d; }
+.lint-info .lint-dot { background: #7aa7e0; }
+.b-health-more { margin-top: 8px; }
+.share-tabs { display: flex; gap: 6px; margin: 8px 0; flex-wrap: wrap; }
+.share-tab[aria-selected='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.share-line { width: 100%; resize: vertical; min-height: 3em; }
+.share-line-field { display: block; margin-bottom: 8px; }
+.share-pre { white-space: pre-wrap; word-break: break-word; }
+.issues li.info { opacity: 0.85; }
 
 
 /* @@slot:a11y */

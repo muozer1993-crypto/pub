@@ -19,6 +19,7 @@ import { VIBES, IMPORTANCE, DEAL_MODES, TYPES, CATEGORIES, TIME_LIMITS, band } f
 import { numberScore } from '/shared/scoring.js';
 import { matchText } from '/shared/textmatch.js';
 import { BANK } from '/shared/question-bank.js';
+import { lintQuiz } from '/shared/lint.js';
 import { mountPlayer, localAdapter } from './player.js';
 
 const data = pageData();
@@ -31,6 +32,8 @@ let rev = 0; // bumped on every edit
 let savedRev = 0; // last revision the server has
 let inflight = null;
 let lastIssues = { errors: [], warnings: [] };
+let lastLint = { best: 0, worst: 0, warnings: [] };
+let lintAll = false;
 
 // --------------------------------------------------------------------------- saving
 
@@ -125,6 +128,7 @@ window.addEventListener('beforeunload', (e) => {
 const validateSoon = debounce(runValidation, 250);
 function runValidation() {
   lastIssues = validateQuiz(sanitizeQuiz(draft));
+  runLint(); // edits reach here through validateSoon, so lint is debounced (250 ms) too
   const sum = $('.b-issues', root);
   if (sum) renderIssues(sum);
   for (const q of draft.questions) {
@@ -160,6 +164,110 @@ function renderIssues(box) {
       x.msg,
     );
   box.appendChild(h('ul', { class: 'issues' }, errs.map((x) => item(x, 'err')), warns.map((x) => item(x, 'warn'))));
+}
+
+// --------------------------------------------------------------------------- test health (lint)
+
+function runLint() {
+  try {
+    lastLint = lintQuiz(sanitizeQuiz(draft));
+  } catch {
+    lastLint = { best: 0, worst: 0, warnings: [] };
+  }
+  const card = $('.b-health', root);
+  if (card) fillHealth(card);
+}
+
+function warnItem(w, onPick) {
+  const q = w.qi >= 0 ? draft.questions[w.qi] : null;
+  const label = q ? `soru ${w.qi + 1}: ` : '';
+  const body = [h('span', { class: `lint-dot lint-${w.level}`, 'aria-hidden': 'true' }), label, w.msg];
+  if (!q) return h('li', { class: `lint-item lint-${w.level}` }, body);
+  return h(
+    'li',
+    { class: `lint-item lint-${w.level}` },
+    h('a', { href: `#q-${q.id}`, onclick: (e) => { e.preventDefault(); if (onPick) onPick(); openQuestion(q.id); } }, body),
+  );
+}
+
+function healthCard() {
+  const card = h('section', { class: 'card b-health', 'aria-live': 'polite' });
+  fillHealth(card);
+  return card;
+}
+
+function fillHealth(card) {
+  clear(card);
+  const n = draft.questions.length;
+  card.appendChild(h('h2', { class: 'b-health-title', text: 'test sağlığı' }));
+  if (!n) {
+    card.appendChild(h('p', { class: 'small muted', text: 'soru ekleyince burada testin röntgeni çıkacak. (bkz: check-up)' }));
+    return;
+  }
+  const range = h(
+    'p',
+    { class: 'b-health-range' },
+    'bu testte alınabilecek en yüksek uyum ',
+    h('b', { class: 'b-health-best', text: `%${lastLint.best}` }),
+    ', en düşük ',
+    h('b', { class: 'b-health-worst', text: `%${lastLint.worst}` }),
+  );
+  const bar = h('div', { class: 'b-health-bar', 'aria-hidden': 'true' }, h('span', { class: 'b-health-fill' }));
+  const fill = bar.firstChild;
+  fill.style.left = `${lastLint.worst}%`;
+  fill.style.width = `${Math.max(1, lastLint.best - lastLint.worst)}%`;
+  card.append(range, bar);
+  const ws = lastLint.warnings.slice().sort((a, b) => (a.level === b.level ? 0 : a.level === 'warn' ? -1 : 1));
+  if (!ws.length) {
+    card.appendChild(h('p', { class: 'ok small', text: '✓ göze batan bir şey yok' }));
+    return;
+  }
+  const shown = lintAll ? ws : ws.slice(0, 3);
+  card.appendChild(h('ul', { class: 'lint-list' }, shown.map((w) => warnItem(w))));
+  if (ws.length > 3) {
+    card.appendChild(
+      h('button', { class: 'btn btn-sm btn-ghost b-health-more', type: 'button', onclick: () => { lintAll = !lintAll; fillHealth(card); } }, lintAll ? 'daha az göster' : `hepsini gör (${ws.length})`),
+    );
+  }
+}
+
+/** Before publishing: show the lint warnings and let the owner go on or fix. -> Promise<boolean> */
+function lintConfirm(quiz) {
+  let lint;
+  try {
+    lint = lintQuiz(quiz);
+  } catch {
+    return Promise.resolve(true);
+  }
+  lastLint = lint;
+  const ws = lint.warnings.filter((w) => w.level === 'warn');
+  if (!ws.length) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      m.close();
+      resolve(v);
+    };
+    const m = modal({
+      title: 'yayınlamadan önce bir bak',
+      body: [
+        h('p', { class: 'small', text: `en yüksek uyum %${lint.best}, en düşük %${lint.worst}. bunlar engel değil, sadece tavsiye:` }),
+        h('ul', { class: 'lint-list' }, ws.map((w) => warnItem(w, () => finish(false)))),
+      ],
+      actions: [
+        h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => finish(false) }, 'düzelteyim'),
+        h('button', { class: 'btn btn-publish-anyway', type: 'button', onclick: () => finish(true) }, 'yine de yayınla'),
+      ],
+      onClose: () => {
+        if (!done) {
+          done = true;
+          resolve(false);
+        }
+      },
+    });
+  });
 }
 
 // --------------------------------------------------------------------------- small widgets
@@ -236,6 +344,7 @@ function render() {
   root.appendChild(header());
   root.appendChild(statusBar());
   root.appendChild(generalCard());
+  root.appendChild(healthCard());
   root.appendChild(questionsSection());
   root.appendChild(h('section', { class: 'card b-bottom' }, h('h2', { text: 'yayınlamadan önce' }), h('div', { class: 'b-issues' }), h('div', { class: 'cta-row' }, previewBtn(), publishBtn())));
   runValidation();
@@ -1022,6 +1131,7 @@ async function publish() {
     box.addEventListener('click', (e) => e.target.closest('a') && m.close());
     return;
   }
+  if (!(await lintConfirm(quiz))) return;
   try {
     const r = await api('POST', `/api/quizzes/${meta.id}/publish`, { draft: quiz });
     const first = !meta.published;
@@ -1043,15 +1153,61 @@ async function publish() {
   }
 }
 
+const SHARE_KINDS = {
+  entry: { label: 'entry' },
+  spoiler: { label: 'spoiler' },
+  mesaj: { label: 'mesaj' },
+};
+
+/** Ekşi-friendly share texts. The nick is written plain: ekşi does not link "@nick". */
+function shareText(kind, { url, title, nick, line }) {
+  const personal = String(line || '').trim();
+  const name = String(title || '').trim() || 'uyum testi';
+  if (kind === 'spoiler') {
+    return [personal || `${name}, çözen var mı?`, '--- `spoiler` ---', url, 'sonuç kartının ekran görüntüsünü atın, kartın üstündeki kodla doğrulanıyor. photoshop yapan yakalanır.', '--- `spoiler` ---', '(bkz: uyumluk)']
+      .filter(Boolean)
+      .join('\n');
+  }
+  if (kind === 'mesaj') {
+    return [`selam, ben ${nick || 'bir ekşi\'ci'}. "${name}" diye bir uyum testi hazırladım, çözer misin?`, 'tek hak var, doğru/yanlış göstermiyor, sadece toplam uyumu görüyorsun.', url].join('\n');
+  }
+  return [personal || name, url, '(bkz: uyumluk)'].join('\n');
+}
+
 function shareModal(url, first, warnings) {
-  const entry = `${draft.title}\n${url}\n\ntek hak var, doğru/yanlış söylemiyor, sadece uyumu gösteriyor. sonucunu ekran görüntüsüyle atın.\n(bkz: uyum testi)`;
+  const nick = data.ownerNick || '';
+  let kind = 'entry';
+  const lineInput = h('textarea', { class: 'input share-line', rows: 2, maxlength: 300, 'aria-label': 'kendi cümlen' });
+  lineInput.value = `${draft.title}: tek hak var, doğru/yanlış söylemiyor, sadece uyumu gösteriyor. sonucunu ekran görüntüsüyle atın.`;
+  const pre = h('pre', { class: 'entry-pre share-pre' });
+  const tabs = h('div', { class: 'share-tabs', role: 'tablist' });
+  const lineField = h('label', { class: 'field share-line-field' }, h('span', { class: 'field-label', text: 'kendi cümlen (değiştirebilirsin)' }), lineInput);
+  const update = () => {
+    pre.textContent = shareText(kind, { url, title: draft.title, nick, line: lineInput.value });
+    lineField.hidden = kind === 'mesaj';
+    for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.kind === kind));
+  };
+  for (const [k, v] of Object.entries(SHARE_KINDS)) {
+    tabs.appendChild(h('button', { class: 'btn btn-sm btn-ghost share-tab', type: 'button', role: 'tab', dataset: { kind: k }, onclick: () => { kind = k; update(); } }, v.label));
+  }
+  lineInput.addEventListener('input', update);
+  update();
   modal({
     title: first ? '🎉 yayında!' : 'güncellendi',
     body: [
       h('p', { text: first ? 'linkini ekşi\'de bir entry\'ye ya da mesaja yapıştır.' : 'yeni çözenler yeni sürümü görecek. eski sonuçlar değişmez.' }),
       h('div', { class: 'linkbox' }, h('input', { class: 'input', readonly: true, value: url, onclick: (e) => e.target.select() }), h('button', { class: 'btn btn-sm', onclick: async () => toast((await copyText(url)) ? 'link kopyalandı' : 'kopyalanamadı', 'ok') }, 'kopyala')),
-      h('details', { class: 'sub' }, h('summary', { text: 'hazır entry metni' }), h('pre', { class: 'entry-pre', text: entry }), h('button', { class: 'btn btn-sm btn-ghost', onclick: async () => toast((await copyText(entry)) ? 'metin kopyalandı' : 'kopyalanamadı', 'ok') }, 'metni kopyala')),
-      warnings.length ? h('div', { class: 'note' }, h('p', { class: 'small', text: 'not: bunlar engel değil ama bir bak:' }), h('ul', { class: 'issues' }, warnings.map((w) => h('li', { class: 'warn', text: `${w.qi >= 0 ? `soru ${w.qi + 1}: ` : ''}${w.msg}` })))) : null,
+      h(
+        'details',
+        { class: 'sub share-texts', open: true },
+        h('summary', { text: 'hazır paylaşım metni' }),
+        tabs,
+        lineField,
+        pre,
+        h('p', { class: 'small muted', text: 'link kısaltıcı kullanma, ekşi sever ama çözenler sevmez. (bkz: tinyurl korkusu)' }),
+        h('button', { class: 'btn btn-sm btn-ghost', onclick: async () => toast((await copyText(pre.textContent)) ? 'metin kopyalandı' : 'kopyalanamadı', 'ok') }, 'metni kopyala'),
+      ),
+      warnings.length ? h('div', { class: 'note' }, h('p', { class: 'small', text: 'not: bunlar engel değil ama bir bak:' }), h('ul', { class: 'issues' }, warnings.map((w) => h('li', { class: w.level === 'info' ? 'info' : 'warn', text: `${w.qi >= 0 ? `soru ${w.qi + 1}: ` : ''}${w.msg}` })))) : null,
     ],
     actions: [h('a', { class: 'btn btn-ghost', href: `/t/${meta.slug}` }, 'test sayfasını aç')],
   });
