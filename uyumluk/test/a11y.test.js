@@ -45,3 +45,21 @@ test('page shell: lang, skip link, color scheme and current nav link', async (t)
   assert.match(g.text, /<a href="\/giris" class="on" aria-current="page">giriş<\/a>/);
   assert.equal((g.text.match(/aria-current="page"/g) || []).length, 1);
 });
+
+test('reduced motion: scroll behaviour follows the media query', async () => {
+  const { prefersReducedMotion, scrollBehavior } = await import('../public/js/lib.js');
+  const prev = globalThis.matchMedia;
+  try {
+    delete globalThis.matchMedia;
+    assert.equal(prefersReducedMotion(), false);
+    assert.equal(scrollBehavior(), 'smooth');
+    globalThis.matchMedia = (q) => ({ matches: q === '(prefers-reduced-motion: reduce)' });
+    assert.equal(prefersReducedMotion(), true);
+    assert.equal(scrollBehavior(), 'auto');
+    globalThis.matchMedia = () => ({ matches: false });
+    assert.equal(scrollBehavior(), 'smooth');
+  } finally {
+    if (prev) globalThis.matchMedia = prev;
+    else delete globalThis.matchMedia;
+  }
+});

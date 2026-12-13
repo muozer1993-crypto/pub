@@ -81,9 +81,19 @@ export async function api(method, url, body) {
   return data;
 }
 
+/** True when the user asked the OS for less motion. */
+export function prefersReducedMotion() {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** 'smooth' or 'auto' for scrollIntoView/scrollTo, honouring reduced motion. */
+export const scrollBehavior = () => (prefersReducedMotion() ? 'auto' : 'smooth');
+
 export function toast(message, kind = 'info', ms = 3200) {
   const box = document.getElementById('toasts');
   if (!box) return;
+  // errors stay up long enough to be read (and heard) in full
+  if (kind === 'error') ms = Math.max(ms, 6000);
   // #toasts is a polite live region already; errors interrupt with role=alert.
   // Plain toasts get no role of their own so they are not announced twice.
   const t = h('div', { class: `toast toast-${kind}`, role: kind === 'error' ? 'alert' : null, 'aria-atomic': 'true' }, message);
