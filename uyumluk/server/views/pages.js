@@ -294,14 +294,18 @@ export function playPage(ctx, { quiz, data, attemptId }) {
 
 // ---------------------------------------------------------------------------
 
-export function resultPage(ctx, { a, rank, viewer, settings, mutual }) {
+export function resultPage(ctx, { a, rank, viewer, settings, mutual, v }) {
   const cfg = ctx.cfg;
   const b = band(a.percent);
   const verifyUrl = `${cfg.publicUrl}/s/${a.code}`;
   const shortHost = cfg.publicUrl.replace(/^https?:\/\//, '');
-  const showRank = settings.showRank && rank && rank.total > 1;
+  const shown = shownRank(rank, settings);
+  const tryNum = a.try_num > 1 ? a.try_num : 0;
   const secretOpen = viewer === 'solver' && settings.secretText && a.percent >= settings.secretThreshold;
   const secretLocked = viewer === 'solver' && settings.secretText && a.percent < settings.secretThreshold;
+  const dealHint = viewer === 'solver' && settings.showDealbreakerHint && a.deal > 0;
+  const both = mutual && (viewer === 'solver' || viewer === 'owner') ? mutualView(viewer, a.percent, mutual) : null;
+  const mine = viewer === 'solver' ? ownAnswers(a, v) : [];
   const body = html`
 <section class="result">
   <div class="rcard" id="rcard">
@@ -311,13 +315,14 @@ export function resultPage(ctx, { a, rank, viewer, settings, mutual }) {
     <div class="rcard-label">${b.emoji} ${b.label}</div>
     ${bkz(b.bkz)}
     <p class="rcard-line">${b.line}</p>
-    <div class="rcard-meta">“${a.quiz_title || 'silinmiş test'}”${showRank ? html` · ${rank.total} kişi içinde ${rank.rank}.` : ''}</div>
-    ${settings.showDealbreakerHint && a.deal > 0 ? html`<div class="rcard-deal">⛔ ${a.deal} kırmızı çizgiye takıldın</div>` : ''}
-    ${mutual ? html`<div class="rcard-mutual">💘 karşılıklı uyum ${pct(mutual.percent)}</div>` : ''}
+    <div class="rcard-meta">“${a.quiz_title || 'silinmiş test'}”${tryNum ? html` · <span class="rcard-try">${tryNum}. deneme</span>` : ''}</div>
+    ${shown ? html`<div class="rcard-rank">çözdüğü an: ${shown.total} kişi içinde ${shown.pos}.</div>` : ''}
     <div class="rcard-foot">doğrula: ${shortHost}/s/${a.code}</div>
   </div>
 
   <div class="result-side">
+    ${both ? html`<div class="card result-mutual">💘 karşılıklı uyum ${pct(both.percent)} · sen ona ${pct(both.mine)}, o sana ${pct(both.theirs)}</div>` : ''}
+    ${dealHint ? html`<div class="card result-deal">⛔ en az bir kırmızı çizgiye bastın. hangisi? söylemem. ${bkz('gizem')}</div>` : ''}
     <p class="verified">✓ bu sonuç ${cfg.appName} kayıtlarıyla eşleşiyor. ekran görüntüsünde bu kod yoksa ya da link başka bir şey gösteriyorsa sahtedir.</p>
     <div class="cta-row">
       <button class="btn" id="dl-png">resim olarak indir</button>
@@ -327,8 +332,21 @@ export function resultPage(ctx, { a, rank, viewer, settings, mutual }) {
     ${viewer === 'solver' && settings.outro ? html`<div class="card outro"><h3>@${a.owner_nick}'dan not</h3>${paragraphs(settings.outro)}</div>` : ''}
     ${secretOpen ? html`<div class="card secret"><h3>🔓 kilitli mesaj açıldı</h3>${paragraphs(settings.secretText)}</div>` : ''}
     ${secretLocked ? html`<div class="card secret secret-locked"><h3>🔒 kilitli mesaj</h3><p>bu testte %${settings.secretThreshold} ve üstü çıkanlara özel bir mesaj var. bu sefer olmadı.</p></div>` : ''}
+    ${
+      mine.length
+        ? html`<details class="card my-answers"><summary>verdiğin cevaplar</summary><ol class="my-answers-list">${mine.map(
+            (m) => html`<li><div class="my-q">${m.prompt}</div><div class="my-a">${m.answer}</div></li>`,
+          )}</ol><p class="small muted">hangisinin kaç puan getirdiğini söylemiyorum. ${bkz('sır küpü')}</p></details>`
+        : ''
+    }
     ${viewer === 'owner' ? html`<p><a class="btn btn-ghost" href="/panel/sonuc/${a.id}">cevaplarını ve puan dökümünü gör</a></p>` : ''}
     ${viewer === 'solver' && !mutual && a.owner_nick ? html`<div class="card"><p>@${a.owner_nick} de senin testini çözsün mü? ${bkz('karşılıklı uyum')}</p><a class="btn btn-sm" href="/panel">kendi testini hazırla / linkini paylaş</a></div>` : ''}
+    ${
+      viewer === 'solver'
+        ? html`<div class="card card-actions"><h3>kartın</h3><p class="small muted">kaldırırsan bu link açılmaz olur. istersen sonra yeni bir link alırsın, eski link yine açılmaz.</p><div class="cta-row"><button class="btn btn-sm btn-ghost" id="card-new">yeni kart linki</button><button class="btn btn-sm btn-danger" id="card-revoke">kartı kaldır</button></div></div>`
+        : ''
+    }
+    ${ctx.user && viewer !== 'solver' ? html`<p class="report-row"><button class="btn btn-sm btn-ghost" data-report-kind="result" data-report-target="${a.code}">şikayet et</button></p>` : ''}
     ${viewer === 'guest' ? html`<p class="small muted">sen de ${cfg.appName}'ta test hazırla: ${bkz('kayıt ol', '/kayit')}</p>` : ''}
   </div>
 </section>`;
@@ -349,15 +367,15 @@ export function resultPage(ctx, { a, rank, viewer, settings, mutual }) {
       owner: a.owner_nick,
       title: a.quiz_title,
       date: fmtDate(a.finished_at),
-      rank: showRank ? rank : null,
-      mutual: mutual ? mutual.percent : null,
-      deal: settings.showDealbreakerHint ? a.deal : 0,
+      rank: shown,
+      tryNum,
       code: a.code,
       url: verifyUrl,
       quizUrl: `${cfg.publicUrl}/t/${a.slug}`,
       host: shortHost,
       app: cfg.appName,
       viewer,
+      attemptId: viewer === 'solver' ? a.id : null,
     },
   });
 }
@@ -436,7 +454,7 @@ export function attemptPage(ctx, { a, v, settings, mutual }) {
 <section class="panel-head">
   <div><p class="kicker"><a href="/panel/test/${a.quiz_id}/sonuclar">← sonuçlar</a></p>
   <h1>${nickTag(cfg, a.solver_nick)} <span class="muted">→</span> ${pct(a.percent)}</h1>
-  <p class="muted">${bandTag(a.percent)} · ${fmtDateTime(a.finished_at)}${dur ? ` · ${dur} dk sürdü` : ''} · v${a.version_num} ${a.solver_nick ? html`· ${eksiLink(cfg, a.solver_nick)}` : ''}</p></div>
+  <p class="muted">${bandTag(a.percent)} · ${fmtDateTime(a.finished_at)}${dur ? ` · ${dur} dk sürdü` : ''} · v${a.version_num}${a.try_num > 1 ? ` · ${a.try_num}. deneme` : ''}${a.rank_pos && a.rank_total ? ` · çözdüğü an: ${a.rank_total} kişi içinde ${a.rank_pos}.` : ''} ${a.solver_nick ? html`· ${eksiLink(cfg, a.solver_nick)}` : ''}</p></div>
   <div class="cta-row">${a.code ? html`<a class="btn btn-ghost" href="/s/${a.code}">sonuç kartı</a>` : ''}</div>
 </section>
 <section class="stats">
@@ -444,7 +462,7 @@ export function attemptPage(ctx, { a, v, settings, mutual }) {
   <div class="stat"><span class="stat-n">${a.deal || 0}</span><span>⛔ kırmızı çizgi</span></div>
   <div class="stat"><span class="stat-n">${a.gold || 0}</span><span>🌟 altın cevap</span></div>
   <div class="stat"><span class="stat-n">${a.blur_total || 0}</span><span>👀 sekme değişimi</span></div>
-  ${mutual ? html`<div class="stat"><span class="stat-n">${pct(mutual.percent)}</span><span>💘 karşılıklı</span></div>` : ''}
+  ${mutual ? html`<div class="stat"><span class="stat-n">${pct(mutual.percent)}</span><span>💘 karşılıklı · sen ona ${pct(mutual.back)}, o sana ${pct(a.percent)}</span></div>` : ''}
 </section>
 ${
   !showAnswers
@@ -639,6 +657,40 @@ export function errorPage(ctx, status, message) {
 // feature slots: each workstream adds new page functions directly below its own marker
 
 // @@slot:result
+/** Frozen rank (from finish) if it may be shown: enough solvers and in the top half only. */
+function shownRank(rank, settings) {
+  if (!settings || !settings.showRank || !rank) return null;
+  const pos = Number(rank.rank);
+  const total = Number(rank.total);
+  if (!pos || !total || total < 5 || pos > Math.ceil(total / 2)) return null;
+  return { pos, total };
+}
+
+/** Mutual compatibility from the viewer's side: "sen ona" is how well the viewer fits the other one. */
+function mutualView(viewer, percent, mutual) {
+  return viewer === 'solver'
+    ? { percent: mutual.percent, mine: percent, theirs: mutual.back }
+    : { percent: mutual.percent, mine: mutual.back, theirs: percent };
+}
+
+/** The solver's own answers in the order they saw them. Prompt and answer only: no vibes, no scores. */
+function ownAnswers(a, v) {
+  if (!v || !v.data || !Array.isArray(v.data.questions)) return [];
+  let answers;
+  let order;
+  try {
+    answers = JSON.parse(a.answers || '{}') || {};
+    order = JSON.parse(a.qorder || '[]') || [];
+  } catch {
+    return [];
+  }
+  const byId = new Map(v.data.questions.map((q) => [q.id, q]));
+  const ids = order.length ? order : v.data.questions.map((q) => q.id);
+  return ids
+    .map((id) => byId.get(id))
+    .filter(Boolean)
+    .map((q) => ({ prompt: q.prompt, answer: summarizeAnswer(q, answers[q.id]) }));
+}
 
 
 // @@slot:moderation

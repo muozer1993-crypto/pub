@@ -121,7 +121,11 @@ export function makeAttempts({ cfg, db, quizzes }) {
           a.cur,
         );
         if (!r.changes) throw new HttpError(409, 'bu soru zaten cevaplandı', { stale: true });
-        return db.get('SELECT * FROM attempts WHERE id = ?', a.id);
+        // freeze the rank as of this moment, so a screenshot and the verify page never disagree later
+        const done = db.get('SELECT * FROM attempts WHERE id = ?', a.id);
+        const rk = rank(done);
+        db.run('UPDATE attempts SET rank_pos = ?, rank_total = ? WHERE id = ?', rk.rank, rk.total, a.id);
+        return { ...done, rank_pos: rk.rank, rank_total: rk.total };
       } catch (e) {
         if (!/UNIQUE/.test(String(e.message))) throw e;
       }
@@ -298,6 +302,26 @@ export function makeAttempts({ cfg, db, quizzes }) {
   // feature slots: add new functions as `api.name = function name(...) {...}` directly below your marker
 
   // @@slot:result
+  /** Solver-only: take the public card down (code = NULL) or issue a fresh link. */
+  api.card = function card(id, user, action) {
+    const a = load(id, user);
+    if (a.status !== 'done' || a.percent === null) throw new HttpError(404, 'çözüm bulunamadı');
+    if (action === 'revoke') {
+      db.run('UPDATE attempts SET code = NULL WHERE id = ?', a.id);
+      return { code: null };
+    }
+    if (action !== 'new') throw new HttpError(400, 'ne yapacağımı anlamadım');
+    for (let i = 0; i < 6; i++) {
+      const code = randomCode(8);
+      try {
+        db.run('UPDATE attempts SET code = ? WHERE id = ?', code, a.id);
+        return { code };
+      } catch (e) {
+        if (!/UNIQUE/.test(String(e.message))) throw e;
+      }
+    }
+    throw new HttpError(500, 'yeni link üretilemedi');
+  };
 
 
   // @@slot:moderation

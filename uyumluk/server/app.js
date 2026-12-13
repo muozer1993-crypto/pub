@@ -241,13 +241,15 @@ export function createApp(cfg) {
 
   router.get('/s/:code', (ctx) => {
     const a = attempts.byCode(ctx.params.code);
-    if (!a) throw new HttpError(404, 'böyle bir sonuç yok. ekran görüntüsündeki kod yanlış olabilir, ya da biri photoshop yapmış 👀');
+    if (!a) throw new HttpError(404, 'böyle bir sonuç yok. ekran görüntüsündeki kod yanlış olabilir, sahibi kartı kaldırmış olabilir ya da biri photoshop yapmış 👀');
     const v = quizzes.version(a.version_id);
     const viewer = ctx.user ? (ctx.user.id === a.solver_id ? 'solver' : ctx.user.id === a.owner_id ? 'owner' : 'guest') : 'guest';
     const settings = v ? v.data.settings : sanitizeQuiz({}).settings;
     // mutual = this attempt plus the owner's attempt on the solver's quiz; only the two of them see it
     const mutual = viewer !== 'guest' && a.solver_nick && a.owner_nick ? attempts.mutual(a.owner_id, a.solver_id, a.percent) : null;
-    page(ctx, P.resultPage(ctx, { a, rank: a.hidden ? null : attempts.rank(a), viewer, settings, mutual }));
+    // the rank is the one frozen at finish (rank_pos/rank_total), never recomputed
+    const rank = !a.hidden && a.rank_pos && a.rank_total ? { rank: a.rank_pos, total: a.rank_total } : null;
+    page(ctx, P.resultPage(ctx, { a, rank, viewer, settings, mutual, v }));
   });
 
   router.get('/kesfet', (ctx) => page(ctx, P.explorePage(ctx, { items: quizzes.listed(60) })));
@@ -453,6 +455,12 @@ export function createApp(cfg) {
   // feature slots: each workstream adds its routes directly below its own marker
 
   // @@slot:result
+  router.post('/api/attempts/:id/card', (ctx) => {
+    const u = requireUser(ctx);
+    limit(ctx, 'acard', 20, 60 * 60e3, u.id);
+    const r = attempts.card(ctx.params.id, u, ctx.body.action);
+    ctx.json(200, { ok: true, code: r.code, url: r.code ? `/s/${r.code}` : null });
+  });
 
 
   // @@slot:moderation
