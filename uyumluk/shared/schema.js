@@ -3,7 +3,7 @@
 // Isomorphic (server + browser).
 
 import { TYPES, DEAL_MODES, VIBE_MIN, VIBE_MAX, TIME_LIMITS, VIBE_BY_V } from './vibes.js';
-import { parseNumberTr } from './textmatch.js';
+import { parseNumberTr, fold } from './textmatch.js';
 
 export const LIMITS = {
   title: 80,
@@ -313,6 +313,133 @@ export function cloneQuestion(q) {
 }
 
 // ---------------------------------------------------------------------------
+// safety: account-recovery questions and contact details
+
+export const MSG_RECOVERY = 'bu soru bir hesap kurtarma sorusuna benziyor; insanların hesaplarını riske atar, sorma.';
+export const MSG_RECOVERY_WARN = 'bu soru hesap kurtarma sorularına benzeyebilir; cevabı bir yerde güvenlik sorusu olarak kullanılıyorsa sorma';
+export const MSG_CONTACT = "iletişim bilgisi yazma (telefon, e-posta, iban). merak eden ekşi'den mesaj atsın.";
+export const MSG_HANDLE = "sosyal medya hesabı yazma; çözenlerin hepsi tanıdık olmayabilir. merak eden ekşi'den mesaj atsın";
+
+// matched against the folded prompt (lowercase, no accents: ş->s, ı->i ...)
+const RECOVERY_BLOCK = [
+  /\bilk\s+(evcil\s+)?(hayvan|kedi|kopek)\w*\s+(\w+\s+)?(ad|ism)/,
+  /\bkizlik\s*soyad/,
+  /\banne\w*\s+(\w+\s+)?soyad/,
+  /\bdogdug\w*\s+(\w+\s+)?(sokag|sokak|cadde|hastane|mahalle)/,
+  /\b(sokag|sokak|cadde|hastane|mahalle)\w*\s+(\w+\s+)?dogdu/,
+  /\bilkokul\w*\s+(\w+\s+)?(ad|ism)/,
+  /\bhangi\s+ilkokul/,
+  /\bt\.?\s?c\.?\s*(kimlik|no\b|numara)/,
+  /\bkimlik\s*(no\b|numara|kart)/,
+  /\bdogum\s+tarih/,
+  /\b(tam|acik)\s+dogum\s+gun/,
+  /\b(telefon|cep|gsm|tel)\w*\s+(no\b|numara)/,
+  /\b(numarani|numaranizi)\s+(yaz|ver|soyle|at)\w*/,
+  /\b(ev|is|acik|tam)\s+adres/,
+  /\badres(in|ini|iniz|inizi)\b/,
+  /\bkredi\s*kart/,
+  /\bkart(in|inin)?\s+(no\b|numara|sifre)/,
+  /\b(cvv|cvc)\b/,
+  /\bson\s+kullanma\s+tarih/,
+  /\b(sifre|parola)\w*\s+(ne|nedir|kac|neydi|nelerdir)\b/,
+  /\b(sifre|parola)\w*\s+(yaz|ver|soyle|gir|paylas|at)\w*/,
+  /\bpin\s*(kod|numara)/,
+];
+const RECOVERY_WARN = [
+  /\bdogdug\w*\s+(\w+\s+)?(sehir|il\b|ilce|yer|ulke|kasaba|koy)/,
+  /\bnerede\s+dogdun/,
+  /\b(evcil\s+)?(hayvan|kedi|kopek)\w*\s+(\w+\s+)?(adi|ismi)/,
+  /\b(anne|baba)(n|nin|nizin)\s+(\w+\s+)?(adi|ismi)/,
+  /\bilk\s+araba\w*\s+(\w+\s+)?(marka|model|ad)/,
+  /\bcocukluk\s+(lakab|arkadas)\w*\s+(\w+\s+)?(ad|ism)?/,
+  /\ben\s+sevdigin\s+ogretmen/,
+  /\bdogum\s+gun(un|u)\s+(ne\s+zaman|kac|hangi)/,
+  /\b(sifre|parola)/,
+];
+
+/** 'error' | 'warn' | null for a question prompt. */
+export function recoveryRisk(prompt) {
+  const s = fold(prompt);
+  if (RECOVERY_BLOCK.some((re) => re.test(s))) return 'error';
+  if (RECOVERY_WARN.some((re) => re.test(s))) {
+    // trust questions ("sevgilin telefon şifreni bilmeli mi?") are fine
+    if (/\b(sifre|parola)/.test(s) && !/\b(sifre|parola)\w*\s+(\w+\s+)?(ne\b|nedir|yaz|ver|soyle|gir|paylas)/.test(s)) {
+      return RECOVERY_WARN.slice(0, -1).some((re) => re.test(s)) ? 'warn' : null;
+    }
+    return 'warn';
+  }
+  return null;
+}
+
+const PHONE_RE = /^(?:0090|90|0)?[2-5]\d{9}$/;
+const EMAIL_RE = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u;
+const EMAIL_OBF_RE = /[\p{L}\p{N}._%+-]+\s*(?:\(at\)|\[at\]|\{at\})\s*[\p{L}\p{N}-]+(?:\s*(?:\.|\(dot\)|\[dot\]|\(nokta\)|\[nokta\])\s*[\p{L}\p{N}-]+)+/iu;
+const IBAN_RE = /(?<![\p{L}\p{N}])tr\s*\d\d(?:[\s.-]*\d){22}(?![\s.-]*\d)/iu;
+const LINK_RE = /(instagram\.com|instagr\.am|twitter\.com|(?<![\p{L}\p{N}])x\.com\/|t\.me\/|telegram\.(me|org)|snapchat\.com|tiktok\.com|facebook\.com|fb\.com\/|discord\.gg|wa\.me|onlyfans)/iu;
+const PLATFORM_RE = /(?<![\p{L}\p{N}])(insta|instagram|ig|twitter|snap|snapchat|telegram|tg|tiktok|discord)(?:['’]?\p{L}*)\s*(?:[:=-]\s*@?|@)[\p{L}\p{N}_.]{2,}/iu;
+const AT_HANDLE_RE = /(?<![\p{L}\p{N}_.@])@[\p{L}\p{N}_.]{3,30}/u;
+
+function hasPhone(text) {
+  const runs = String(text).match(/\+?\(?\d[\d\s().\/-]{6,30}\d/g) || [];
+  for (const run of runs) {
+    const groups = run.split(/[^\d]+/).filter(Boolean);
+    for (let i = 0; i < groups.length; i++) {
+      let s = '';
+      for (let j = i; j < groups.length && s.length < 14; j++) {
+        s += groups[j];
+        if (PHONE_RE.test(s)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** 'error' (phone, e-mail, IBAN) | 'warn' (social media handle or link) | null */
+export function contactRisk(text) {
+  const s = String(text ?? '');
+  if (!s) return null;
+  if (hasPhone(s) || EMAIL_RE.test(s) || EMAIL_OBF_RE.test(s) || IBAN_RE.test(s)) return 'error';
+  if (LINK_RE.test(s) || PLATFORM_RE.test(s) || AT_HANDLE_RE.test(s)) return 'warn';
+  return null;
+}
+
+/** Every free-text field a solver can read, with its question index (-1 = quiz). */
+export function visibleTexts(quiz) {
+  const out = [];
+  const add = (qi, t) => t && out.push({ qi, text: t });
+  add(-1, quiz.title);
+  add(-1, quiz.intro);
+  add(-1, quiz.settings?.outro);
+  add(-1, quiz.settings?.secretText);
+  (quiz.questions || []).forEach((q, i) => {
+    add(i, q.prompt);
+    add(i, q.note);
+    add(i, q.placeholder);
+    add(i, q.leftLabel);
+    add(i, q.rightLabel);
+    for (const o of q.options || []) add(i, o.label);
+  });
+  return out;
+}
+
+function safetyChecks(quiz, E, W) {
+  const seen = new Set();
+  for (const { qi, text } of visibleTexts(quiz)) {
+    const r = contactRisk(text);
+    const key = `${qi}:${r}`;
+    if (!r || seen.has(key)) continue;
+    seen.add(key);
+    if (r === 'error') E(qi, MSG_CONTACT);
+    else W(qi, MSG_HANDLE);
+  }
+  quiz.questions.forEach((q, i) => {
+    const r = recoveryRisk(q.prompt);
+    if (r === 'error') E(i, MSG_RECOVERY);
+    else if (r === 'warn') W(i, MSG_RECOVERY_WARN);
+  });
+}
+
+// ---------------------------------------------------------------------------
 // publish-time validation
 
 const hasOptions = (q) => q.type === 'single' || q.type === 'multi' || q.type === 'rank';
@@ -359,6 +486,7 @@ export function validateQuiz(quiz) {
       if (q.ideal[0] <= q.min && q.ideal[1] >= q.max) W(i, 'ideal aralık her şeyi kapsıyor: bu soru uyumu etkilemez');
     }
   });
+  safetyChecks(quiz, E, W);
   return { ok: errors.length === 0, errors, warnings };
 }
 

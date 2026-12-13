@@ -4,6 +4,7 @@
 import { HttpError } from '../http.js';
 import { randomCode } from '../security.js';
 import { sanitizeQuiz, validateQuiz } from '../../shared/schema.js';
+import { lintQuiz, mergeWarnings } from '../../shared/lint.js';
 
 const EMPTY = { title: '', intro: '', settings: {}, questions: [] };
 
@@ -60,7 +61,14 @@ export function makeQuizzes({ cfg, db }) {
     const q = owned(id, owner);
     const draft = sanitizeQuiz(input !== undefined ? input : JSON.parse(q.draft));
     const v = validateQuiz(draft);
-    if (!v.ok) throw new HttpError(422, 'yayınlanamadı: düzeltilecek şeyler var', { errors: v.errors, warnings: v.warnings });
+    let lint = { warnings: [] };
+    try {
+      lint = lintQuiz(draft);
+    } catch {
+      // lint is advice only: never let it block publishing
+    }
+    const warnings = mergeWarnings(v.warnings, lint.warnings);
+    if (!v.ok) throw new HttpError(422, 'yayınlanamadı: düzeltilecek şeyler var', { errors: v.errors, warnings });
     return db.tx(() => {
       const ts = now();
       const num = (db.get('SELECT MAX(num) AS m FROM quiz_versions WHERE quiz_id = ?', q.id).m || 0) + 1;
@@ -76,7 +84,7 @@ export function makeQuizzes({ cfg, db }) {
         ts,
         q.id,
       );
-      return { versionId: vid, num, slug: q.slug, status, warnings: v.warnings };
+      return { versionId: vid, num, slug: q.slug, status, warnings, best: lint.best, worst: lint.worst };
     });
   }
 
