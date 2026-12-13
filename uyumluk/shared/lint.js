@@ -2,7 +2,7 @@
 // the builder. Everything is computed through scoring.js's public functions,
 // so the numbers follow the real scoring rules. Isomorphic (server + browser).
 
-import { scoreQuiz, scoreAnswer } from './scoring.js';
+import { scoreAnswer, scoreRange } from './scoring.js';
 import { LIMITS, snapNumber } from './schema.js';
 import { fold } from './textmatch.js';
 
@@ -84,79 +84,11 @@ export function candidates(q) {
   return out;
 }
 
-// Keep, per distinct outcome (everything scoreAnswer reports except the score
-// itself: red line, gold, timeout ...), only the best and the worst scoring
-// candidate. The total only depends on those, and it keeps lint fast.
-const outcomeKey = (r) =>
-  Object.keys(r)
-    .filter((k) => k !== 'score' && k !== 'vibe')
-    .sort()
-    .map((k) => `${k}=${JSON.stringify(r[k])}`)
-    .join('&');
-
-function prune(q, list) {
-  const groups = new Map();
-  for (const rec of list) {
-    const r = scoreAnswer(q, rec);
-    const key = outcomeKey(r);
-    const g = groups.get(key);
-    if (!g) groups.set(key, { hi: rec, hs: r.score, lo: rec, ls: r.score });
-    else {
-      if (r.score > g.hs) Object.assign(g, { hi: rec, hs: r.score });
-      if (r.score < g.ls) Object.assign(g, { lo: rec, ls: r.score });
-    }
-  }
-  const out = [];
-  for (const g of groups.values()) {
-    out.push(g.hi);
-    if (g.lo !== g.hi) out.push(g.lo);
-  }
-  return out;
-}
-
-const better = (a, b) => a.percent - b.percent || a.raw - b.raw || b.deal - a.deal || a.gold - b.gold;
-
-/** Coordinate search over the candidates of every question, scored with scoreQuiz. */
-function extreme(quiz, cands, dir) {
-  const qs = quiz.questions;
-  const answers = {};
-  // start from the locally best (or worst) answer of each question
-  qs.forEach((q, i) => {
-    let pick = cands[i][0];
-    let ps = null;
-    for (const rec of cands[i]) {
-      const r = scoreAnswer(q, rec);
-      const s = dir * (r.score + (r.gold || 0) * 0.01 - (r.deal ? 1 : 0));
-      if (ps === null || s > ps) [pick, ps] = [rec, s];
-    }
-    answers[q.id] = pick;
-  });
-  let cur = scoreQuiz(quiz, answers);
-  for (let pass = 0; pass < 4; pass++) {
-    let changed = false;
-    qs.forEach((q, i) => {
-      for (const rec of cands[i]) {
-        if (rec === answers[q.id]) continue;
-        const prev = answers[q.id];
-        answers[q.id] = rec;
-        const r = scoreQuiz(quiz, answers);
-        if (dir * better(r, cur) > 0) {
-          cur = r;
-          changed = true;
-        } else answers[q.id] = prev;
-      }
-    });
-    if (!changed) break;
-  }
-  return cur.percent;
-}
-
-/** Best and worst overall percent a solver can reach. */
+/** Best and worst overall percent a solver can reach (exact, see scoreRange). */
 export function reachable(quiz) {
   const qs = quiz.questions || [];
   if (!qs.length) return { best: 0, worst: 0 };
-  const cands = qs.map((q) => prune(q, candidates(q)));
-  return { best: extreme(quiz, cands, 1), worst: extreme(quiz, cands, -1) };
+  return scoreRange(quiz);
 }
 
 // ---------------------------------------------------------------------------

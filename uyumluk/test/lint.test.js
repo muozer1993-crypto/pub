@@ -205,11 +205,11 @@ test('few questions, many red lines and range warnings', () => {
   const many = lintQuiz(quizWith([0, 1, 2, 3].map(deal)));
   assert.ok(many.warnings.some((w) => w.qi === -1 && w.code === 'manyDeal' && w.msg === 'herkes uzak dur çıkabilir'));
 
-  // only neutral/green answers: nobody reaches 90, and the worst answers still score
+  // only neutral/green answers: each question's best answer is a full point (top
+  // normalisation), so 100 is reachable, but the worst answers still score
   const meh = lintQuiz(quizWith(filler(6).map((q) => ({ ...q, options: [{ label: 'a', vibe: 1 }, { label: 'b', vibe: 0 }] }))));
-  assert.ok(meh.best < 90);
-  const low = meh.warnings.find((w) => w.code === 'bestLow');
-  assert.ok(low && low.msg.includes("kimse %90'ı geçemez"));
+  assert.equal(meh.best, 100);
+  assert.ok(!codes(meh).includes('bestLow'));
   const high = meh.warnings.find((w) => w.code === 'worstHigh');
   assert.ok(meh.worst > 10);
   assert.equal(high.msg, `en kötü cevaplarla bile %${meh.worst} çıkıyor`);
