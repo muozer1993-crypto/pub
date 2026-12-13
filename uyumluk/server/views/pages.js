@@ -573,9 +573,9 @@ export function howPage(ctx) {
   <ul>
     <li><strong>tek hak:</strong> her ekşi nick'i bir testi bir kere çözer. hesabını silip aynı nick'le yeniden açsan da aynı testi tekrar çözemezsin.</li>
     <li><strong>kim çözdü belli:</strong> çözmek için ekşi nick'inin sana ait olduğunu kanıtlarsın. kim çözdü belli, kaç aldı belli.</li>
-    <li><strong>puanlama sende değil:</strong> işaretler, önemler, kabul edilen cevaplar, ideal aralıklar ve kilitli mesaj tarayıcıya hiç gönderilmez. geliştirici araçlarını açan sadece soruyu görür.</li>
+    <li><strong>puanlama sende değil:</strong> işaretler, önemler, kabul edilen cevaplar ve ideal aralıklar tarayıcıya hiç gönderilmez; kilitli mesaj da ancak test bitip eşik geçilince gelir. geliştirici araçlarını açan sadece soruyu görür.</li>
     <li><strong>soru soru:</strong> sorular tek tek gelir, cevap verince kilitlenir. geri dönüş yok, ileri atlama yok, iki kere cevaplamak yok.</li>
-    <li><strong>süre sunucuda:</strong> sayaç sunucuda tutulur; sayfayı yenilemek, sekmeyi kapatmak süreyi durdurmaz. süre bittikten sonra gelen cevap sayılmaz.</li>
+    <li><strong>süre sunucuda:</strong> sayaç sunucuda tutulur; sayfayı yenilemek, sekmeyi kapatmak süreyi durdurmaz. süre bittikten sonra gelen cevap kabul edilmez, o soru en kötü cevap sayılır.</li>
     <li><strong>karışık sıra:</strong> seçeneklerin sırası her çözende farklı karışır, sıralama soruları da hiçbir zaman ideal sırayla başlamaz. "b şıkkı" taktiği işlemez.</li>
     <li><strong>döküm yok:</strong> sonunda sadece toplam uyum görünür; soru soru dökümü sadece test sahibi görür.</li>
     <li><strong>sekme takibi:</strong> süreli sorularda sekme değiştirirsen test sahibi 👀 sayısını görür.</li>
