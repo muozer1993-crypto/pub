@@ -128,7 +128,7 @@ window.addEventListener('beforeunload', (e) => {
 const validateSoon = debounce(runValidation, 250);
 function runValidation() {
   lastIssues = validateQuiz(sanitizeQuiz(draft));
-  lintSoon();
+  runLint(); // edits reach here through validateSoon, so lint is debounced (250 ms) too
   const sum = $('.b-issues', root);
   if (sum) renderIssues(sum);
   for (const q of draft.questions) {
@@ -168,7 +168,6 @@ function renderIssues(box) {
 
 // --------------------------------------------------------------------------- test health (lint)
 
-const lintSoon = debounce(runLint, 250);
 function runLint() {
   try {
     lastLint = lintQuiz(sanitizeQuiz(draft));
