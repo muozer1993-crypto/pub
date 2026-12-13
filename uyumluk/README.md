@@ -70,6 +70,47 @@ NODE_ENV=production PUBLIC_URL=https://uyumluk.example TRUST_PROXY=1 \
 DATA_DIR=/var/lib/uyumluk ADMIN_NICKS=benim-nickim npm start
 ```
 
+## Yönetim komutları
+
+Sunucu çalışırken de kullanılabilir (aynı veritabanı, aynı ortam değişkenleri: `DATA_DIR`, `DB_FILE`, `SECRET`). Sunucunun açık olması gerekmez.
+
+```sh
+npm run admin -- stats                     # genel sayılar
+npm run admin -- queue                     # admin onayı bekleyen doğrulamalar
+npm run admin -- approve <doğrulama-id>
+npm run admin -- reject <doğrulama-id> [not]
+npm run admin -- verify <nick>             # hesabı elle açar/doğrular, tek seferlik şifre yazar
+npm run admin -- reset-password <nick>     # yeni şifre yazar, açık oturumları kapatır
+npm run admin -- ban <nick>                # oturumlar kapanır, açık testleri kapatılır
+npm run admin -- unban <nick>
+npm run admin -- remove-quiz <slug>
+npm run admin -- delete-user <nick>        # kullanıcının kendi hesap silmesiyle aynı etki
+```
+
+Boşluklu nickler tırnakla ya da düz yazılabilir (`ban "hede hödö"` ya da `ban hede hödö`). Çıkış kodu: `0` tamam, `1` işlem yapılamadı (bulunamadı, engelli...), `2` yanlış kullanım. Yazılan şifreler bir daha gösterilmez; kullanıcıya güvenli bir yoldan iletilmeli. Her işlem `audit` tablosuna `cli:` notuyla yazılır.
+
+## Docker
+
+```sh
+docker build -t uyumluk .
+docker run -d -p 3000:3000 -v uyumluk-data:/data \
+  -e PUBLIC_URL=https://uyumluk.example -e ADMIN_NICKS=benim-nickim -e TRUST_PROXY=1 uyumluk
+```
+
+İmaj resmi `node:22-alpine` üzerine kurulur (22.13 altıysa build durur), root olmayan `node` kullanıcısıyla çalışır, `NODE_ENV=production` ve `DATA_DIR=/data` (volume) ayarlıdır, `/healthz` ile sağlık kontrolü yapar. Veritabanı ve `secret.key` volume'da durur: volume silinirse hesaplar eşleşmez. Örnek bir `docker-compose.yml` var (adlandırılmış volume, `PUBLIC_URL`, `ADMIN_NICKS`, `TRUST_PROXY`); önüne https veren bir ters proxy koyun. Yönetim komutları konteyner içinde çalışır:
+
+```sh
+docker compose exec uyumluk node scripts/admin.js stats
+```
+
+## Uçtan uca test
+
+```sh
+npm run e2e
+```
+
+Playwright ve Chromium gerekir (uygulamanın bağımlılığı değildir, ayrıca kurulu olmalı). Rastgele bir boş portta, geçici bir `DATA_DIR` ve `EKSI_VERIFY=dev` ile yeni bir sunucu açar; arayüzden iki kullanıcı kaydeder, hazır paketle ve hazır sorulardan bir test kurar, önizler, yayınlar, diğer kullanıcıyla çözer (her soru tipini genel olarak cevaplar; süreli sorudan önce "hazır" butonu varsa basar), sonuç sayfasını, tek hak kuralını, panel ve sonuçlar sayfalarını kontrol eder. Herhangi bir konsol hatası, sayfa hatası ya da 500 ve üstü HTTP yanıtı testi düşürür. Ekran görüntüleri (iPhone boyutu ve bir masaüstü sayfası, `deviceScaleFactor` 2) `e2e/shots/` klasörüne kaydedilir; bu klasör git'e girmez.
+
 ## Yapı
 
 - `shared/`: hem sunucuda hem tarayıcıda çalışan kod: puanlama, yazı eşleştirme, test şeması, soru bankası.

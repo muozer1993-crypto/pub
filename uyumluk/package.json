@@ -11,6 +11,8 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch-path=server --watch-path=shared server/index.js",
-    "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"test/*.test.js\""
+    "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"test/*.test.js\"",
+    "admin": "node --disable-warning=ExperimentalWarning scripts/admin.js",
+    "e2e": "node --disable-warning=ExperimentalWarning e2e/run.js"
   }
 }
