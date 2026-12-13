@@ -666,19 +666,18 @@ function safeEvidence(cfg, ev) {
 
 // ---------------------------------------------------------------------------
 
-const ERROR_COPY = {
-  400: { title: 'bir şeyler eksik ya da ters', line: 'formu bir daha kontrol et, olmadıysa sayfayı yenile.' },
-  401: { title: 'önce giriş yap', line: 'kim olduğunu bilmeden kapıyı açamıyoruz. (bkz: ekşi nick)' },
-  403: { title: 'buraya giremezsin', line: 'kapı kilitli, anahtar da sende değil. alınma, kural bu.' },
-  404: { title: 'böyle bir şey yok', line: 'ya silindi ya hiç var olmadı. link bir yerde yamulmuş da olabilir.' },
-  410: { title: 'artık yok', line: 'vardı, gitti. (bkz: her şey geçicidir)' },
-  413: { title: 'bu biraz fazla', line: 'gönderdiğin şey sunucuya sığmadı. kısalt, öyle gel.' },
-  429: { title: 'yavaş ol hocam', line: 'sunucu da insan. biraz soluklan, sonra devam.' },
-  500: { title: 'bir şeyler patladı', line: 'sözlük gibi biz de ara ara çöküyoruz, birazdan tekrar dene.' },
-  503: { title: 'biraz mola', line: 'sunucu nefesleniyor. birazdan tekrar dene.' },
-};
-
 export function errorPage(ctx, status, message) {
+  const ERROR_COPY = {
+    400: { title: 'bir şeyler eksik ya da ters', line: 'formu bir daha kontrol et, olmadıysa sayfayı yenile.' },
+    401: { title: 'önce giriş yap', line: 'kim olduğunu bilmeden kapıyı açamıyoruz. (bkz: ekşi nick)' },
+    403: { title: 'buraya giremezsin', line: 'kapı kilitli, anahtar da sende değil. alınma, kural bu.' },
+    404: { title: 'böyle bir şey yok', line: 'ya silindi ya hiç var olmadı. link bir yerde yamulmuş da olabilir.' },
+    410: { title: 'artık yok', line: 'vardı, gitti. (bkz: her şey geçicidir)' },
+    413: { title: 'bu biraz fazla', line: 'gönderdiğin şey sunucuya sığmadı. kısalt, öyle gel.' },
+    429: { title: 'yavaş ol hocam', line: 'sunucu da insan. biraz soluklan, sonra devam.' },
+    500: { title: 'bir şeyler patladı', line: 'sözlük gibi biz de ara ara çöküyoruz, birazdan tekrar dene.' },
+    503: { title: 'biraz mola', line: 'sunucu nefesleniyor. birazdan tekrar dene.' },
+  };
   const e = ERROR_COPY[status] || (status >= 500 ? ERROR_COPY[500] : { title: 'hata', line: '' });
   const isQuiz = status === 404 && /^\/t\//.test(ctx.path || '');
   const title = isQuiz ? 'böyle bir test yok' : e.title;
