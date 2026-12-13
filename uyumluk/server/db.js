@@ -157,6 +157,13 @@ const MIGRATIONS = [
     PRIMARY KEY (owner_id, nick_key)
   );
   `,
+  // 3: nick keys move to the one canonical nick form (NFKC, Turkish lowercase, spaces and
+  // hyphens folded). The keys are HMACs of the secret, so the re-key of users, verifications
+  // and quiz blocks runs in the app on its next start (verify.js rekeyNicks): pending -> done
+  `
+  ALTER TABLE verifications ADD COLUMN typed_nick TEXT; -- display only: the nick as typed (lowercased), shown back to its browser
+  INSERT INTO meta(key, value) VALUES('nick_rekey', 'pending') ON CONFLICT(key) DO UPDATE SET value = 'pending';
+  `,
 ];
 
 export function openDb(file) {

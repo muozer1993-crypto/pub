@@ -20,8 +20,12 @@
 
 import { normalizeNick } from './security.js';
 
+/** Profile slug: only letters, digits and "-" (spaces become "-"; other punctuation is dropped). */
 export function nickSlug(nick) {
-  return normalizeNick(nick).replace(/\s+/g, '-');
+  return normalizeNick(nick)
+    .replace(/[^\p{L}\p{N}\s-]+/gu, '')
+    .trim()
+    .replace(/[\s-]+/g, '-');
 }
 
 export function profileUrl(base, nick) {
@@ -180,13 +184,26 @@ export function profileInfo(html) {
   return { nick, region };
 }
 
+/**
+ * A real challenge (Cloudflare says so, challenge markup, or 429/503 that tell us
+ * when to come back): only this pauses all fetches. A bare 403/429/503 on one URL
+ * is not the real page either (isChallenge) but fails only that one check.
+ */
+export function isHardChallenge(status, headers, text) {
+  const h = (name) => (headers && typeof headers.get === 'function' ? headers.get(name) || '' : '');
+  if (/challenge/i.test(h('cf-mitigated'))) return true;
+  if ((status === 429 || status === 503) && h('retry-after')) return true;
+  return CHALLENGE_MARKUP_RE.test(String(text || '').slice(0, 30000));
+}
+
+const CHALLENGE_MARKUP_RE = /cf-browser-verification|\/cdn-cgi\/challenge-platform|cf-chl-|cf_chl_|<title>\s*just a moment|attention required!\s*\|\s*cloudflare|ddos-guard/i;
+
 /** Cloudflare / bot-wall answer instead of the real page. */
 export function isChallenge(status, headers, text) {
   const h = (name) => (headers && typeof headers.get === 'function' ? headers.get(name) || '' : '');
   if (/challenge/i.test(h('cf-mitigated'))) return true;
   if (status === 403 || status === 429 || status === 503) return true;
-  const t = String(text || '').slice(0, 30000);
-  return /cf-browser-verification|\/cdn-cgi\/challenge-platform|cf-chl-|cf_chl_|<title>\s*just a moment|attention required!\s*\|\s*cloudflare|ddos-guard/i.test(t);
+  return CHALLENGE_MARKUP_RE.test(String(text || '').slice(0, 30000));
 }
 
 async function readLimited(res, limit) {
@@ -245,7 +262,9 @@ export async function fetchEksi(cfg, url) {
       if (res.status === 404 || res.status === 410) return { kind: 'missing', status: res.status };
       const type = res.headers.get('content-type') || '';
       const text = await readLimited(res, 2 * 1024 * 1024);
-      if (isChallenge(res.status, res.headers, text)) return { kind: 'blocked', status: res.status, retryAfter: retryAfterSec(res.headers.get('retry-after')) };
+      if (isChallenge(res.status, res.headers, text)) {
+        return { kind: 'blocked', status: res.status, retryAfter: retryAfterSec(res.headers.get('retry-after')), hard: isHardChallenge(res.status, res.headers, text) };
+      }
       if (res.status !== 200) return { kind: 'error', status: res.status, reason: 'status' };
       if (type && !/html/i.test(type)) return { kind: 'error', status: 200, reason: 'type' };
       return { kind: 'ok', status: 200, html: text, url: target };
@@ -283,10 +302,12 @@ export function makeEksiClient(cfg) {
     chain = run.catch(() => {});
     try {
       const r = await run;
-      if (r.kind === 'blocked') {
+      if (r.kind === 'blocked' && r.hard) {
         const sec = Math.min(15 * 60, Math.max(60, r.retryAfter || 0));
         pausedUntil = cfg.now() + sec * 1000;
         cfg.log('warn', `ekşi answered ${r.status} (bot wall?), pausing verification fetches for ${sec}s`);
+      } else if (r.kind === 'blocked') {
+        cfg.log('warn', `ekşi answered ${r.status} without a challenge signal: only this check fails`);
       }
       return r;
     } finally {

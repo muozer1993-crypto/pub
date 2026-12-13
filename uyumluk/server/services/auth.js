@@ -12,7 +12,7 @@ export function makeAuth({ cfg, db }) {
   const now = () => cfg.now();
 
   function isAdmin(user) {
-    return !!user && !!user.nick && cfg.adminNicks.includes(normalizeNick(user.nick));
+    return !!user && !!user.nick && cfg.adminNicks.some((n) => normalizeNick(n) === normalizeNick(user.nick));
   }
 
   function publicUser(u) {
@@ -113,6 +113,8 @@ export function makeAuth({ cfg, db }) {
       db.run('UPDATE users SET nick = NULL, pass_hash = NULL, verified_at = NULL, deleted_at = ? WHERE id = ?', ts, user.id);
       db.run('DELETE FROM sessions WHERE user_id = ?', user.id);
       db.run("UPDATE verifications SET status = 'rejected', note = 'hesap silindi' WHERE nick_key = ? AND status IN ('open','queued')", user.nick_key);
+      // the nick, password hash, code and evidence of every verification go too (the key stays, like users.nick_key)
+      db.run("UPDATE verifications SET nick = '', typed_nick = NULL, pass_hash = '', evidence = NULL, code = '' WHERE nick_key = ?", user.nick_key);
     });
   }
 

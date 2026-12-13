@@ -60,17 +60,29 @@ export function randomCode(n, alphabet = CODE_ALPH) {
 // ---------------------------------------------------------------------------
 // ekşi nicks
 
-// Ekşi publishes no nick rules; observed: lowercase, letters (incl. Turkish), digits,
-// single spaces. This is a permissive pre-filter on the normalised nick; the real
-// check is that ekşi prints the same nick on the page we verify against.
-export const NICK_RE = /^(?=.{1,60}$)(?=.*[\p{L}\p{N}])[\p{Ll}\p{Lo}\p{Lm}\p{Nd}._'-]+(?: [\p{Ll}\p{Lo}\p{Lm}\p{Nd}._'-]+)*$/u;
+// Ekşi publishes no nick rules; observed: lowercase latin letters (incl. Turkish
+// ç ğ ı ö ş ü and â î û), digits, spaces and a little punctuation. Profile links
+// write spaces as "-", so spaces and hyphens are the same thing to us: the
+// canonical form folds runs of both to one space. Everything else (Cyrillic or
+// fullwidth lookalikes, emoji, other scripts) is refused before it gets a key.
+// The real check is still that ekşi prints the same nick on the page we verify.
+const NICK_CHARS = "a-z0-9çğıöşüâîû._'";
+export const NICK_RE = new RegExp(`^(?=.{1,60}$)(?=.*[a-z0-9çğıöşüâîû])[${NICK_CHARS}-]+(?: [${NICK_CHARS}-]+)*$`, 'u');
 
+const foldNick = (s) => s.toLocaleLowerCase('tr').replace(/[\s-]+/g, ' ').trim();
+
+/**
+ * The one canonical nick form: NFKC, Turkish lowercase, runs of spaces and
+ * hyphens folded to one space, trimmed. The stored nick and the nick key both
+ * come from this, everywhere (verification, login, bans, blocks).
+ */
 export function normalizeNick(nick) {
-  return String(nick ?? '')
-    .normalize('NFC')
-    .toLocaleLowerCase('tr')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return foldNick(
+    String(nick ?? '')
+      .normalize('NFKC')
+      .toLocaleLowerCase('tr')
+      .normalize('NFKC'),
+  );
 }
 
 /**
@@ -83,9 +95,19 @@ export function nickVariants(raw) {
   return [...new Set(out)];
 }
 
+/** The typed nick before compatibility folding: fullwidth or other lookalikes stay visible here. */
+function typedNick(nick) {
+  return foldNick(String(nick ?? '').normalize('NFC'));
+}
+
 export function isValidNick(nick) {
-  const n = normalizeNick(nick);
-  return n.length >= 1 && n.length <= 60 && NICK_RE.test(n);
+  const n = typedNick(nick);
+  return n.length >= 1 && n.length <= 60 && NICK_RE.test(n) && normalizeNick(nick) === n;
+}
+
+/** Letters ekşi does not use (Cyrillic а, fullwidth ａ, Greek ο, ...): worth a clearer message. */
+export function hasForeignLetters(nick) {
+  return /[\p{L}\p{M}]/u.test(typedNick(nick).replace(/[a-z0-9çğıöşüâîû]/gu, ''));
 }
 
 export function nickKey(secret, nick) {
