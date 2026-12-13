@@ -11,47 +11,53 @@ const pct = (p) => (p === null || p === undefined ? '–' : `%${p}`);
 
 export function homePage(ctx, { stats }) {
   const u = ctx.user;
+  const demo = band(87);
   const body = html`
 <section class="hero">
   <div class="hero-text">
     <p class="kicker">ekşi'ciler için uyum testi</p>
-    <h1>testini yaz, linki entry'ye at,<br><span class="grad">kim ne kadar uyumlu gör.</span></h1>
-    <p class="lead">boyundan menemen tercihine, red flag şarkıcılardan "duktur yok mu duktur"a kadar sorularını sen yazarsın. her cevaba <strong>gizlice</strong> puan verirsin. çözen tek hakla çözer, doğru/yanlış görmez, sadece uyumunu görür ve ekran görüntüsünü atar.</p>
+    <h1>kafa dengini bul.<br><span class="grad">menemen kavgasını sonra yaparsınız.</span></h1>
+    <p class="lead">sorularını sen yazarsın: boydan menemene, red flag şarkıcılardan "duktur yok mu duktur"a kadar. her cevaba <strong>gizlice</strong> bir puan iliştirirsin. çözen tek hakla çözer, puan dökümü görmez, sadece toplam uyumunu görür ve ekran görüntüsünü atar.</p>
     <div class="cta-row">
-      ${u ? html`<a class="btn btn-lg" href="/panel/yeni">yeni test hazırla</a><a class="btn btn-ghost btn-lg" href="/panel">panelim</a>` : html`<a class="btn btn-lg" href="/kayit">ekşi nickinle başla</a><a class="btn btn-ghost btn-lg" href="/nasil">nasıl çalışıyor?</a>`}
+      ${
+        u
+          ? html`<a class="btn btn-lg" href="/panel/yeni">testimi yazayım</a><a class="btn btn-ghost btn-lg" href="/kesfet">birinin testini çözeyim</a>`
+          : html`<a class="btn btn-lg" href="/kayit?next=${encodeURIComponent('/panel/yeni')}">testimi yazayım</a><a class="btn btn-ghost btn-lg" href="/kesfet">birinin testini çözeyim</a>`
+      }
     </div>
-    ${stats && stats.solves > 0 ? html`<p class="muted small">şu ana kadar ${stats.quizzes} test, ${stats.solves} çözüm.</p>` : ''}
+    <p class="small muted">ekşi nick'inle doğrulanırsın. kim çözdü belli, kaç aldı belli. kopya çekmeye çalışan… o da belli.</p>
+    ${stats && stats.solves > 0 ? html`<p class="muted small">şu ana kadar ${stats.quizzes} test, ${stats.solves} çözüm. sözlük yavaştır ama yürür.</p>` : ''}
   </div>
   <div class="hero-card" aria-hidden="true">
     <div class="rcard rcard-demo">
       <div class="rcard-top"><span class="rcard-brand">${ctx.cfg.appName}</span><span>uyum sonucu</span></div>
       <div class="rcard-pair"><span>@hede hödö</span><span class="x">×</span><span>@kel mahmut</span></div>
       ${ring(87, { size: 150 })}
-      <div class="rcard-label">😍 baya iyi</div>
-      ${bkz('ilk buluşma')}
+      <div class="rcard-label">${demo.emoji} ${demo.label}</div>
+      ${bkz(demo.bkz)}
       <div class="rcard-meta">23 kişi içinde 2.</div>
     </div>
   </div>
 </section>
 
 <section class="steps">
-  <div class="step"><span class="step-n">1</span><h3>soruları yaz</h3><p>hazır sorulardan seç ya da kendin yaz: tek/çoklu seçim, boy-kilo gibi sayılar, sıralama, yazılı cevaplı meme ve zeka soruları.</p></div>
-  <div class="step"><span class="step-n">2</span><h3>gizlice puanla</h3><p>her soruya önem ver, her cevabı ⛔ kırmızı çizgi, 🚩 red flag, 😐 nötr, 💚 green flag, 💖 tam aradığım ya da 🌟 altın cevap diye işaretle. kimse görmez.</p></div>
-  <div class="step"><span class="step-n">3</span><h3>linki paylaş</h3><p>linki entry'ne ya da mesaja yapıştır. çözenler ekşi nickiyle girer, kim çözdü belli olur.</p></div>
-  <div class="step"><span class="step-n">4</span><h3>uyumu gör</h3><p>çözen sadece toplam uyumunu görür, sen panelinde herkesin sonucunu. ikiniz de birbirinizinkini çözerseniz karşılıklı uyum çıkar.</p></div>
+  <div class="step"><span class="step-n">1</span><h3>soruları yaz</h3><p>hazır sorulardan seç ya da kendin yaz: tek/çoklu seçim, boy-kilo gibi sayılar, sıralama, yazılı cevaplı meme ve zeka soruları. (bkz: hazır soru bankası)</p></div>
+  <div class="step"><span class="step-n">2</span><h3>gizlice puanla</h3><p>her soruya bir önem ver, her cevaba ⛔ kırmızı çizgi, 🚩 red flag, 😐 nötr, 💚 green flag, 💖 tam aradığım ya da 🌟 altın cevap iliştir. senden başka kimse görmez, annen bile.</p></div>
+  <div class="step"><span class="step-n">3</span><h3>linki göm</h3><p>linki bir entry'ye, bir mesaja, bir biyografiye göm. çözenler ekşi nick'iyle girer, kim çözdü belli olur.</p></div>
+  <div class="step"><span class="step-n">4</span><h3>uyumu gör</h3><p>çözen sadece toplam uyumunu görür, sen panelinde herkesinkini. ikiniz de birbirinizin testini çözerseniz karşılıklı uyum çıkar.</p></div>
 </section>
 
 <section class="features">
-  <div class="feat"><h3>🔒 hile yok</h3><p>tek hak. sorular tek tek gelir, cevap kilitlenir, geri dönüş yok. süreli sorularda süre sunucuda tutulur. doğru cevaplar ve puanlar tarayıcıya hiç gelmez.</p></div>
-  <div class="feat"><h3>📏 ideal + kırmızı çizgi</h3><p>"boyu 175-185 olsun, 165'in altı olmasın" de. aradaki değerler yakınlığa göre puan alır, 0 ya da 1 değil.</p></div>
-  <div class="feat"><h3>🧠 trick ve tuzak sorular</h3><p>zeka sorusu, obscure meme, genel kültür... nerd sevmiyorsan genel kültür sorusunu tuzak yap: bilen kaybetsin.</p></div>
-  <div class="feat"><h3>🧾 sahte ekran görüntüsü yok</h3><p>her sonucun bir doğrulama linki var. biri "%99 çıktı" diye photoshop atarsa link yalanlar.</p></div>
-  <div class="feat"><h3>💘 karşılıklı uyum</h3><p>iki taraf da birbirinin testini çözünce iki yönlü uyum hesaplanır. yüksek çıkarsa eşleşme rozeti.</p></div>
-  <div class="feat"><h3>🔐 kilitli mesaj</h3><p>"%80 üstü çıkanlar görsün" diye gizli bir not bırak. kim bilir, belki bir instagram kullanıcı adı.</p></div>
+  <div class="feat"><h3>🔒 kopya yok</h3><p>tek hak. sorular tek tek gelir, cevap kilitlenir, geri dönüş yok. süre sunucuda tutulur. puanlama tarayıcıya hiç uğramaz, geliştirici araçlarını açan eli boş döner.</p></div>
+  <div class="feat"><h3>📏 ideal + kırmızı çizgi</h3><p>"boyu 175-185 olsun, 165'in altı olmasın" de. aradaki değerler yakınlığa göre puan alır, ya hep ya hiç değil.</p></div>
+  <div class="feat"><h3>🧠 trick ve tuzak sorular</h3><p>zeka sorusu, obscure meme, genel kültür... nerd sevmiyorsan genel kültür sorusunu tuzak yap: bilen kaybetsin. (bkz: bilgi yüktür)</p></div>
+  <div class="feat"><h3>🧾 photoshop yemez</h3><p>her sonucun bir doğrulama linki var. biri "%99 çıktık" diye düzenlenmiş ekran görüntüsü atarsa link yalanlar.</p></div>
+  <div class="feat"><h3>💘 karşılıklı uyum</h3><p>iki taraf da birbirinin testini çözünce iki yönlü uyum hesaplanır. yüksek çıkarsa eşleşme rozeti, gerisi size kalmış.</p></div>
+  <div class="feat"><h3>🔐 kilitli mesaj</h3><p>"%80 üstü çıkanlar görsün" diye gizli bir not bırak. kim bilir, belki favori şarkın, belki bir menemen tarifi.</p></div>
 </section>
 
 <section class="center">
-  ${bkz('nasıl çalışır', '/nasil')} ${bkz('keşfet', '/kesfet')}
+  ${bkz('nasıl çalışır', '/nasil')} ${bkz('hile koruması', '/nasil#hile')} ${bkz('keşfet', '/kesfet')}
 </section>`;
   return layout(ctx, { body, bodyClass: 'home' });
 }
@@ -62,15 +68,15 @@ export function loginPage(ctx, { next }) {
   const body = html`
 <section class="narrow card">
   <h1>giriş</h1>
-  <p class="muted">ekşi nickin ve burada belirlediğin şifrenle.</p>
+  <p class="muted">ekşi nick'in ve burada belirlediğin şifreyle. ekşi şifren değil; onu bize hiç söyleme, sormuyoruz da.</p>
   <form id="login-form" class="form" autocomplete="on" novalidate>
     <input type="hidden" name="next" value="${next || ''}">
-    <label class="field"><span>ekşi nickin</span><input name="nick" autocomplete="username" required maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
-    <label class="field"><span>şifre</span><input name="password" type="password" autocomplete="current-password" required></label>
+    <label class="field"><span>ekşi nick'in</span><input name="nick" autocomplete="username" required maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+    <label class="field"><span>şifre (bu sitenin)</span><input name="password" type="password" autocomplete="current-password" required></label>
     <p class="form-error" role="alert" hidden></p>
     <button class="btn btn-block" type="submit">giriş yap</button>
   </form>
-  <p class="small center">hesabın yok mu? <a href="/kayit">kayıt ol</a> · şifreni mi unuttun? <a href="/kayit?sifre=1">tekrar doğrula</a></p>
+  <p class="small center">hesabın yok mu? (bkz: <a href="/kayit">kayıt ol</a>) · şifreni mi unuttun? olur öyle, (bkz: <a href="/kayit?sifre=1">tekrar doğrula</a>)</p>
 </section>`;
   return layout(ctx, { title: 'giriş', body, script: 'login', noindex: true });
 }
@@ -80,17 +86,22 @@ export function registerPage(ctx, { verification, reset, next }) {
   const body = html`
 <section class="narrow">
   <div class="card">
-    <h1>${reset ? 'şifremi unuttum' : 'ekşi nickinle kayıt ol'}</h1>
-    <p class="muted">${reset ? 'nickinin sahibi olduğunu tekrar kanıtla, yeni şifreni belirle.' : 'ekşi\'nin üçüncü taraflara açık bir "ekşi ile giriş" sistemi yok (bu site resmi değildir). o yüzden nickin senin olduğunu eski usul kanıtlıyoruz: sana bir kod veriyoruz, sen onu ekşi\'de bir entry\'ne ya da biyografine yazıyorsun, biz o herkese açık sayfaya bakıp görüyoruz. ekşi şifreni asla sormayız.'}</p>
+    <h1>${reset ? 'şifremi unuttum' : "ekşi nick'inle kayıt ol"}</h1>
+    <p class="muted">${
+      reset
+        ? "nick'in sahibi olduğunu bir kez daha kanıtla, yeni şifreni belirle. unutmak insana mahsus."
+        : "ekşi'nin üçüncü taraflara açık bir \"ekşi ile giriş\" sistemi yok (bu site resmi değildir, ekşi ile bir bağı yoktur). o yüzden nick'in senin olduğunu eski usul kanıtlıyoruz: sana bir kod veriyoruz, sen onu ekşi'de kendi bir entry'ne ya da biyografine yazıyorsun, biz o herkese açık sayfaya bakıp görüyoruz. ekşi şifreni asla sormayız; soran olursa o biz değiliz."
+    }</p>
     <div id="register-app" class="reg"></div>
   </div>
   <details class="card faq">
     <summary>kodu nereye yazacağım?</summary>
     <ol>
-      <li><strong>entry (önerilen):</strong> kendi entry'lerinden birini düzenle, sonuna "edit: uyumluk-xxxxxx" diye kodu ekle (testini paylaşacağın entry de olur). entry'nin tarihine tıklayıp çıkan linki buraya yapıştır. çaylak entry'leri de direkt linkle görünür, yani çaylaklar da yapabilir. sadece kodu içeren yeni entry açma, moderasyona takılır.</li>
+      <li><strong>entry (önerilen):</strong> kendi entry'lerinden birini düzenle, sonuna "edit: uyumluk-xxxxxx" diye kodu ekle (testini paylaşacağın entry de olur). entry'nin tarihine tıklayıp çıkan linki buraya yapıştır. çaylak entry'leri de direkt linkle görünür, yani çaylaklar da yapabilir. sadece kodu içeren yeni entry açma, moderasyona takılır, (bkz: boş entry).</li>
       <li><strong>biyografi:</strong> ekşi'de profiline git, "biyografi düzenle" ile kodu ekle ve kaydet.</li>
+      <li><strong>ikisi de olmadıysa:</strong> ekşi bazen kapıdaki bot duvarıyla bizi de durdurur. o zaman "admin onayına gönder" seçeneği çıkar; bir admin kodu senin entry'nde ya da biyografinde gözüyle görüp onaylar.</li>
     </ol>
-    <p class="small muted">kod sadece bu tarayıcıda geçerli ve 1 saat içinde kullanılmalı. doğrulama bitince kodu silebilirsin. kimse senin kodunla senin yerine giriş yapamaz; ama biri sana "şu kodu entry'ne yaz" derse yazma, o kod onun hesabını senin nickinle açar.</p>
+    <p class="small muted">kod sadece bu tarayıcıda geçerli ve 1 saat içinde kullanılmalı. doğrulama bitince kodu silebilirsin. kimse senin kodunla senin yerine giriş yapamaz; ama biri sana "şu kodu entry'ne yaz" derse yazma, o kod onun hesabını senin nick'inle açar. (bkz: sosyal mühendislik)</p>
   </details>
 </section>`;
   return layout(ctx, {
@@ -117,7 +128,7 @@ export function panelPage(ctx, { quizzes, solved, recent, mutuals }) {
 <section class="panel-head">
   <div>
     <h1>@${u.nick}</h1>
-    <p class="muted">${u.verified_at ? html`<span class="ok">✓ doğrulanmış ekşi nicki</span>` : 'doğrulanmamış'} · ${eksiLink(cfg, u.nick)}</p>
+    <p class="muted">${u.verified_at ? html`<span class="ok">✓ doğrulanmış ekşi nick'i</span>` : 'doğrulanmamış'} · ${eksiLink(cfg, u.nick)}</p>
   </div>
   <a class="btn" href="/panel/yeni">+ yeni test</a>
 </section>
@@ -138,7 +149,7 @@ export function panelPage(ctx, { quizzes, solved, recent, mutuals }) {
         </div>
       </li>`,
         )}</ul>`
-      : html`<div class="empty"><p>henüz testin yok. (bkz: <a href="/panel/yeni">ilk testini hazırla</a>)</p></div>`
+      : html`<div class="empty"><p>daha testin yok. kendini anlatamıyorsan sorularla anlat. (bkz: <a href="/panel/yeni">ilk testini hazırla</a>)</p></div>`
   }
 </section>
 
@@ -146,7 +157,7 @@ ${
   mutuals.length
     ? html`<section class="card">
   <h2>💘 karşılıklı uyumlar</h2>
-  <p class="muted small">ikiniz de birbirinizin testini çözdünüz. karşılıklı uyum iki yönün geometrik ortalaması.</p>
+  <p class="muted small">ikiniz de birbirinizin testini çözdünüz. karşılıklı uyum iki yönün geometrik ortalaması; sadece ikiniz görürsünüz, başlığa taşımak size kalmış.</p>
   <ul class="mlist">${mutuals.map(
     (m) => html`<li class="mrow ${m.mutual >= 70 ? 'mrow-hot' : ''}">${nickTag(cfg, m.nick)} <span class="mrow-num">${pct(m.mutual)}</span> <span class="muted small">(sen→o ${pct(m.out)}, o→sen ${pct(m.in)})</span>${m.mutual >= 70 ? html` <span class="chip chip-match">eşleşme</span>` : ''}</li>`,
   )}</ul>
@@ -161,7 +172,7 @@ ${
       ? html`<ul class="alist">${recent.map(
           (r) => html`<li class="arow"><a href="/panel/sonuc/${r.id}">${nickTag(cfg, r.solver_nick, { link: false })}</a><span class="arow-num">${pct(r.percent)}</span>${bandTag(r.percent)}<span class="muted small">${r.title} · ${timeAgo(r.finished_at, cfg.now())}</span></li>`,
         )}</ul>`
-      : html`<div class="empty"><p>henüz kimse çözmedi. linkini bir entry'ye at, gerisi gelir.</p></div>`
+      : html`<div class="empty"><p>henüz kimse çözmedi. linki bir entry'ye göm, sabret. sözlük yavaştır ama affetmez.</p></div>`
   }
 </section>
 
@@ -176,24 +187,24 @@ ${
               : html`<a href="${s.code ? `/s/${s.code}` : `/t/${s.slug}`}">${s.title || '(silinmiş test)'}</a><span class="arow-num">${pct(s.percent)}</span>${bandTag(s.percent)}<span class="muted small">${nickTag(cfg, s.owner_nick, { link: false })} · ${timeAgo(s.finished_at, cfg.now())}</span>`
           }</li>`,
         )}</ul>`
-      : html`<div class="empty"><p>henüz kimsenin testini çözmedin. (bkz: <a href="/kesfet">keşfet</a>)</p></div>`
+      : html`<div class="empty"><p>daha kimsenin testini çözmedin. hiç mi merak etmedin? (bkz: <a href="/kesfet">keşfet</a>)</p></div>`
   }
 </section>
 
-<section class="card">
+<section class="card" id="hesap">
   <h2>hesap</h2>
   <details class="sub">
     <summary>şifre değiştir</summary>
     <form id="pw-form" class="form">
       <label class="field"><span>mevcut şifre</span><input type="password" name="old" autocomplete="current-password" required></label>
-      <label class="field"><span>yeni şifre</span><input type="password" name="new" autocomplete="new-password" minlength="8" required></label>
+      <label class="field"><span>yeni şifre (en az 8 karakter)</span><input type="password" name="new" autocomplete="new-password" minlength="8" required></label>
       <p class="form-error" role="alert" hidden></p>
       <button class="btn btn-sm" type="submit">değiştir</button>
     </form>
   </details>
   <details class="sub">
     <summary>hesabımı sil</summary>
-    <p class="small">testlerin, cevapların ve nickin silinir. çözdüğün testleri silip tekrar çözemezsin: hile olmasın diye nickinin şifrelenmiş bir izi tutulur.</p>
+    <p class="small">testlerin, cevapların ve sonuçların silinir, geri getirilemez. tek bir iz kalır: nick'inin geri döndürülemez bir özeti (hmac). o da aynı nick'le gelip çözdüğün testleri bir daha çözemeyesin diye. (bkz: <a href="/nasil#gizlilik">gizlilik</a>)</p>
     <button class="btn btn-sm btn-danger" id="delete-account">hesabımı kalıcı olarak sil</button>
   </details>
   <p><button class="btn btn-sm btn-ghost" id="logout">çıkış yap</button></p>
@@ -481,13 +492,13 @@ ${
 export function explorePage(ctx, { items }) {
   const cfg = ctx.cfg;
   const body = html`
-<section class="panel-head"><div><h1>keşfet</h1><p class="muted">sahibinin "keşfet'te göster" dediği testler. çoğu test sadece ekşi'deki linkle paylaşılır.</p></div></section>
+<section class="panel-head"><div><h1>keşfet</h1><p class="muted">sahibinin "keşfet'te göster" dediği testler. çoğu test sadece ekşi'deki linkle paylaşılır, burası vitrin.</p></div></section>
 ${
   items.length
     ? html`<ul class="cards">${items.map(
         (q) => html`<li class="card qcard"><a class="qcard-title" href="/t/${q.slug}">${q.title}</a><p class="muted small">${nickTag(cfg, q.ownerNick)} · ${q.questions} soru · ${q.solves} çözüm · ${timeAgo(q.updatedAt, cfg.now())}</p>${q.intro ? html`<p class="qcard-intro">${q.intro.slice(0, 160)}${q.intro.length > 160 ? '…' : ''}</p>` : ''}</li>`,
       )}</ul>`
-    : html`<div class="card empty"><p>burası henüz boş. ilk sen ol: (bkz: <a href="/panel/yeni">test hazırla</a>)</p></div>`
+    : html`<div class="card empty"><p>keşfet bomboş. ya herkes utangaç ya da sen çok erken geldin. (bkz: <a href="/panel/yeni">ilk olmak</a>)</p></div>`
 }`;
   return layout(ctx, { title: 'keşfet', body });
 }
@@ -511,72 +522,104 @@ export function profilePage(ctx, { nick, quizzes, verified }) {
 
 export function howPage(ctx) {
   const cfg = ctx.cfg;
-  const vibeRows = VIBES.map((v) => html`<tr><td>${v.emoji}</td><td>${v.label}</td><td>${Math.round(v.score * 100)}</td><td class="small muted">${v.hint}</td></tr>`);
+  const dec = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+  const vibeRows = VIBES.map((v) => html`<tr><td>${v.emoji}</td><td>${v.label}</td><td>${dec(v.score)}</td><td class="small muted">${v.hint}</td></tr>`);
   const impRows = IMPORTANCE.map((i) => html`<tr><td>${i.label}</td><td>${i.weight}</td></tr>`);
+  const deals = Object.values(DEAL_MODES).map((d, i) => html`${i ? ', ' : ''}<strong>${d.label}</strong> ×${dec(d.mult)}`);
+  const gold = Math.round(GOLD_BONUS * 100);
+  const goldCap = Math.round(GOLD_CAP * 100);
   const body = html`
 <article class="doc card">
   <h1>nasıl çalışır?</h1>
-  <p>${cfg.appName}, ekşi'de "testimi çözün" diye link atmanın hilesiz hali. test sahibi soruları ve gizli puanlamayı hazırlar, çözen tek hakla çözer ve sadece toplam uyumunu görür.</p>
+  <p>${cfg.appName}, ekşi'de "testimi çözün" diye link atmanın kopyasız hali. test sahibi soruları ve gizli puanlamayı hazırlar, çözen tek hakla çözer ve sadece toplam uyumunu görür. hangi cevabın ne getirdiğini çözen hiçbir zaman görmez. (bkz: gizem)</p>
+  <p class="small muted">içindekiler: ${bkz('test sahibi', '#sahip')} ${bkz('puanlama', '#puan')} ${bkz('hile koruması', '#hile')} ${bkz('ekşi doğrulaması', '#dogrulama')} ${bkz('gizlilik', '#gizlilik')} ${bkz('kurallar', '#kurallar')} ${bkz('resmi değildir', '#resmi')}</p>
 
   <h2 id="sahip">test sahibi ne yapar?</h2>
   <ul>
-    <li>soru ekler: ${Object.values(TYPES).map((t, i) => html`${i ? ', ' : ''}<strong>${t.label}</strong>`)}.</li>
-    <li>her soruya gizli bir <strong>önem</strong> verir (sadece eğlence → hayati).</li>
-    <li>her cevabı gizlice işaretler: ⛔ kırmızı çizgi, 🚩 red flag, 😐 nötr, 💚 green flag, 💖 tam aradığım, 🌟 altın cevap.</li>
-    <li>sayı sorularında (boy, kilo, yaş, saat...) <strong>ideal aralık</strong> ve <strong>kırmızı çizgiler</strong> belirler. ideal aralıkta tam puan, kırmızı çizgiye doğru puan yumuşakça düşer. istersen çizginin ötesi direkt ⛔ olur.</li>
-    <li>yazılı cevaplı sorularda kabul edilen cevapları ve "bilirse/bilmezse" ne olacağını seçer. nerd sevmiyorsan genel kültür sorusunu tuzak yap: bilen 🚩 alsın.</li>
-    <li>istersen süre koyar (zeka ve meme sorularında google'a bakmasın diye).</li>
+    <li>soru ekler: ${Object.values(TYPES).map((t, i) => html`${i ? ', ' : ''}<strong>${t.label}</strong>`)}. istersen hazır soru bankasından seçer.</li>
+    <li>her soruya gizli bir <strong>önem</strong> verir: "sadece eğlence"den "hayati"ye kadar.</li>
+    <li>her cevaba gizlice bir işaret iliştirir: ⛔ kırmızı çizgi, 🚩 red flag, 😐 nötr, 💚 green flag, 💖 tam aradığım, 🌟 altın cevap.</li>
+    <li>sayı sorularında (boy, kilo, yaş, uyku saati...) bir <strong>ideal aralık</strong> ve <strong>kırmızı çizgiler</strong> belirler; istersen çizginin ötesi direkt ⛔ olur.</li>
+    <li>yazılı cevaplı sorularda kabul edilen cevapları ve "bilirse / bilmezse" ne olacağını seçer. nerd sevmiyorsan genel kültür sorusunu tuzak yap: bilen 🚩 alsın. (bkz: bilgi yüktür)</li>
+    <li>istersen soruya süre koyar, zeka ve meme sorularında google'a bakılmasın diye.</li>
   </ul>
 
   <h2 id="puan">puan nasıl hesaplanır?</h2>
-  <p>her soru 0–100 arası puan alır, sonra önem ağırlıklarıyla ortalaması alınır.</p>
+  <p>kısaca: her soru 0 ile 1 arasında bir puan alır, sonra soruların önemine göre ağırlıklı ortalaması alınır, en sonda altın cevaplar ve kırmızı çizgiler devreye girer. çıkan sayı yüzdeye çevrilir. hepsi sunucuda, test bitince hesaplanır.</p>
   <div class="two">
     <table class="table"><thead><tr><th></th><th>işaret</th><th>puan</th><th></th></tr></thead><tbody>${vibeRows}</tbody></table>
     <table class="table"><thead><tr><th>önem</th><th>ağırlık</th></tr></thead><tbody>${impRows}</tbody></table>
   </div>
+  <h3>soru başına puan (0–1)</h3>
   <ul>
-    <li><strong>çoklu seçim:</strong> seçtiklerinin ortalaması; red flag'ler ortalamada 2 kat, kırmızı çizgiler 3 kat sayılır. hiçbirini seçmezse sahibinin belirlediği "hiçbiri" puanı.</li>
-    <li><strong>sayı:</strong> ideal aralıkta 100, kırmızı çizgiye doğru kosinüs eğrisiyle 0'a iner.</li>
-    <li><strong>sıralama:</strong> sahibinin ideal sırasına uzaklık (spearman footrule).</li>
+    <li><strong>tek seçim:</strong> seçtiğin cevabın gizli işaretinin puanı.</li>
+    <li><strong>çoklu seçim:</strong> test sahibinin sevdiği seçeneklerden ne kadarını seninle paylaştığına bakılır; sevmediği (🚩, ⛔) seçenekleri işaretlemek puandan düşer. yani "hepsini seçeyim de biri tutar" taktiği işlemez, az seçip kaçmak da kurtarmaz.</li>
+    <li><strong>sayı:</strong> ideal aralıktaysan tam puan. aralıktan uzaklaştıkça puan yumuşakça azalır ve kırmızı çizgide sıfıra iner; ya hep ya hiç değil.</li>
+    <li><strong>sıralama:</strong> senin sıran test sahibinin ideal sırasına ne kadar uzaksa o kadar az puan.</li>
     <li><strong>yazılı:</strong> türkçe karakter, büyük/küçük harf, noktalama ve ufak yazım hataları affedilir; "lülülü" ile "lülülülülülü" aynı sayılır. sayı modunda "dokuz", "kırk yedi", "ikinci" gibi yazılar da anlaşılır.</li>
-    <li><strong>kırmızı çizgi:</strong> her ⛔ toplamı çarpar: ${Object.values(DEAL_MODES).map((d, i) => html`${i ? ', ' : ''}${d.label} ×${d.mult}`)}.</li>
-    <li><strong>altın cevap:</strong> her 🌟 toplama +${Math.round(GOLD_BONUS * 100)} ekler (en fazla +${Math.round(GOLD_CAP * 100)}).</li>
-    <li><strong>süre biterse:</strong> yazılı sorular "bilemedi" sayılır, diğerleri ${Math.round(0.25 * 100)} puan alır.</li>
+    <li><strong>en iyi cevap tam puandır:</strong> bir soruda alınabilecek en yüksek puan 1 sayılır. test sahibi bir soruda en fazla 💚 verdiyse, 💚 seçen tam puanı alır; kimse "💖 yokmuş" diye cezalanmaz.</li>
+    <li><strong>herkesin aynı puanı alacağı sorular sayılmaz:</strong> bütün cevapları aynı işaretli bir soru kimseyi ayırt etmez, o yüzden ortalamaya girmez. (bkz: sadece eğlence)</li>
+  </ul>
+  <h3>toplam</h3>
+  <ul>
+    <li><strong>önem ağırlıkları:</strong> ${IMPORTANCE.map((i) => i.weight).join(' / ')}. yani "hayati" bir soru, "az önemli" bir sorunun ${IMPORTANCE[IMPORTANCE.length - 1].weight} katı ağırlık taşır; "sadece eğlence" soruları puana hiç etki etmez.</li>
+    <li><strong>önce altın cevaplar:</strong> her 🌟 ağırlıklı ortalamaya +${gold} puan ekler (toplamda en fazla +${goldCap}).</li>
+    <li><strong>sonra kırmızı çizgiler:</strong> her ⛔ toplamı çarpar: ${deals}. hangisi olacağını test sahibi seçer. iki ⛔ iki kere çarpar. (bkz: kırmızı çizgi)</li>
+    <li><strong>süre biterse:</strong> cevap vermediğin süreli soru, o sorudaki en kötü cevap sayılır. süreyi bilerek doldurup kırmızı çizgiden kaçmak yok.</li>
+    <li><strong>süreli sorular "hazırım" bekler:</strong> süreli bir soru açılmadan önce "hazırım" düğmesi çıkar; sayaç sen ona bastığında başlar. çayı demlemeden basma.</li>
   </ul>
 
   <h2 id="hile">hile koruması</h2>
   <ul>
-    <li><strong>tek hak:</strong> her ekşi nicki bir testi bir kere çözer. hesabını silip yeniden açsan da aynı testi tekrar çözemezsin.</li>
-    <li><strong>kim çözdü belli:</strong> çözmek için ekşi nickinin sana ait olduğunu kanıtlarsın.</li>
-    <li><strong>cevaplar sende değil:</strong> doğru cevaplar, işaretler ve ağırlıklar tarayıcıya hiç gönderilmez; puan sunucuda, test bitince hesaplanır.</li>
-    <li><strong>soru soru:</strong> sorular tek tek gelir, sonrakini görmeden öncekini kilitlersin. geri dönüş yok.</li>
-    <li><strong>süre sunucuda:</strong> süreli bir soru ilk göründüğü an sayaç başlar; sayfayı yenilemek, sekmeyi kapatmak süreyi durdurmaz.</li>
-    <li><strong>karışık sıra:</strong> seçeneklerin sırası her çözende farklı ("b şıkkı doğru" taktiği işlemez).</li>
-    <li><strong>doğru/yanlış yok:</strong> sonunda sadece toplam uyum gösterilir; hangi soruda ne kaybettiğini sadece test sahibi görür.</li>
+    <li><strong>tek hak:</strong> her ekşi nick'i bir testi bir kere çözer. hesabını silip aynı nick'le yeniden açsan da aynı testi tekrar çözemezsin.</li>
+    <li><strong>kim çözdü belli:</strong> çözmek için ekşi nick'inin sana ait olduğunu kanıtlarsın. kim çözdü belli, kaç aldı belli.</li>
+    <li><strong>puanlama sende değil:</strong> işaretler, önemler, kabul edilen cevaplar ve ideal aralıklar tarayıcıya hiç gönderilmez; kilitli mesaj da ancak test bitip eşik geçilince gelir. geliştirici araçlarını açan sadece soruyu görür.</li>
+    <li><strong>soru soru:</strong> sorular tek tek gelir, cevap verince kilitlenir. geri dönüş yok, ileri atlama yok, iki kere cevaplamak yok.</li>
+    <li><strong>süre sunucuda:</strong> sayaç sunucuda tutulur; sayfayı yenilemek, sekmeyi kapatmak süreyi durdurmaz. süre bittikten sonra gelen cevap kabul edilmez, o soru en kötü cevap sayılır.</li>
+    <li><strong>karışık sıra:</strong> seçeneklerin sırası her çözende farklı karışır, sıralama soruları da hiçbir zaman ideal sırayla başlamaz. "b şıkkı" taktiği işlemez.</li>
+    <li><strong>döküm yok:</strong> sonunda sadece toplam uyum görünür; soru soru dökümü sadece test sahibi görür.</li>
     <li><strong>sekme takibi:</strong> süreli sorularda sekme değiştirirsen test sahibi 👀 sayısını görür.</li>
-    <li><strong>sahte ekran görüntüsü:</strong> her sonuç kartında bir doğrulama linki var.</li>
-    <li><strong>sürümler:</strong> test sahibi soruları sonradan değiştirse de eski sonuçlar değişmez.</li>
+    <li><strong>photoshop yemez:</strong> her sonuç kartında bir doğrulama kodu var; kod <code>/s/kod</code> adresinde açılır. düzenlenmiş ekran görüntüsünü link yalanlar.</li>
+    <li><strong>sürümler:</strong> test sahibi soruları sonradan değiştirse de eski sonuçlar eski sürümle kalır.</li>
   </ul>
 
   <h2 id="dogrulama">ekşi doğrulaması</h2>
-  <p>ekşi sözlük'ün üçüncü taraflara açık bir "ekşi ile giriş" sistemi yok. o yüzden sana tek kullanımlık bir kod veriyoruz; sen onu ekşi'de biyografine ya da kendi entry'lerinden birine yazıyorsun, biz o herkese açık sayfaya bakıp kodu senin içeriğinde görünce nickin senin olduğunu kabul ediyoruz. şifren ekşi şifren değil, burada belirlediğin ayrı bir şifre. ekşi şifreni asla isteme(yiz/m).</p>
+  <p>ekşi sözlük'ün üçüncü taraflara açık bir "ekşi ile giriş" sistemi yok. o yüzden nick'in senin olduğunu eski usul kanıtlıyoruz:</p>
+  <ol>
+    <li><strong>önce entry yolu (önerilen):</strong> sana tek kullanımlık bir kod veriyoruz (<code>uyumluk-xxxxxx</code>). kendi entry'lerinden birine "edit:" diye ekliyorsun, entry linkini yapıştırıyorsun. biz o entry'nin herkese açık sayfasına bakıyoruz: yazarı sen misin, kod entry'nin içinde mi.</li>
+    <li><strong>olmazsa biyografi:</strong> aynı kodu ekşi profilindeki biyografine yazıyorsun, biz herkese açık profil sayfana bakıyoruz.</li>
+    <li><strong>ekşi kapıyı kapatırsa admin:</strong> ekşi bazen sunuculardan gelen istekleri bot duvarına takar. o zaman "admin onayına gönder" seçeneği çıkar; bir admin kodu senin entry'nde ya da biyografinde gözüyle görüp onaylar.</li>
+  </ol>
+  <p><strong>ekşi şifreni asla sormayız.</strong> burada kullandığın şifre bu siteye özel, ayrı bir şifre. biri senden ekşi şifreni ya da "şu kodu entry'ne yaz" diye başka bir kod isterse o biz değiliz. doğrulama bitince kodu entry'nden silebilirsin.</p>
 
   <h2 id="gizlilik">gizlilik</h2>
   <ul>
-    <li>sakladıklarımız: nickin, şifrenin özeti (şifrenin kendisi değil), testlerin, cevapların ve sonuçların. e-posta, telefon, gerçek isim istemiyoruz.</li>
-    <li>test sahibi "cevapları görebileyim" dediyse çözmeden önce sana söylenir; cevaplarını o görür.</li>
-    <li>sonuç kartı linki tahmin edilemez; sadece paylaştığın kişiler görür.</li>
-    <li>tek çerezimiz oturum ve güvenlik çerezi. reklam, takip yok.</li>
-    <li>hesabını panelden silebilirsin. tekrar çözmeyi engellemek için nickinin geri döndürülemez şifrelenmiş izi kalır, başka bir şey kalmaz.</li>
+    <li><strong>sakladıklarımız:</strong> ekşi nick'in, şifrenin scrypt ile tuzlanmış özeti (şifrenin kendisi değil), testlerin, cevapların ve sonuçların. e-posta, telefon, gerçek isim istemiyoruz.</li>
+    <li><strong>kim neyi görür:</strong>
+      <ul>
+        <li>çözen: sadece kendi toplam uyumunu (ve varsa açılan kilitli mesajı).</li>
+        <li>test sahibi: testini kimin çözdüğünü, herkesin toplam uyumunu ve soru soru dökümünü. test ayarı açıksa verilen cevapları da görür; bu çözmeden önce sana söylenir.</li>
+        <li>karşılıklı uyum: sadece iki taraf görür.</li>
+        <li>herkes: sadece keşfet'e konmuş testleri ve sana linki verilen sonuç kartlarını.</li>
+      </ul>
+    </li>
+    <li><strong>sonuç kartları arama motorlarına kapalı:</strong> kart sayfaları <code>noindex</code>; linkleri tahmin edilemez, sadece paylaştığın kişiler görür.</li>
+    <li><strong>çerezler:</strong> tek çerezimiz oturum ve güvenlik çerezi. reklam yok, takip yok, satacak verimiz de yok.</li>
+    <li><strong>hesap silme:</strong> hesabını <a href="/panel#hesap">hesap sayfasından</a> (panelim → hesap) silebilirsin. testlerin, cevapların ve sonuçların silinir. geriye sadece nick'inin geri döndürülemez bir hmac özeti kalır; o da aynı nick'le gelip daha önce çözdüğün testleri yeniden çözemeyesin diye.</li>
   </ul>
 
   <h2 id="kurallar">kurallar</h2>
   <ul>
-    <li>18 yaş ve üstü.</li>
-    <li>gerçek isim, telefon, adres, iş yeri gibi kişisel bilgi soran sorular yazma.</li>
-    <li>taciz, nefret söylemi, müstehcenlik yok. şikayet edilen testler ve hesaplar kapatılır.</li>
-    <li>${cfg.appName} ekşi sözlük'ün resmi bir parçası değildir.</li>
+    <li>18 yaş ve üstü içindir.</li>
+    <li>testlerde kişisel bilgi ya da iletişim bilgisi yok: gerçek isim, telefon, adres, iş yeri, okul, sosyal medya hesabı sorma ve yazma. kilitli mesaj da dahil, kimseyi ifşa etme.</li>
+    <li>taciz, nefret söylemi, tehdit, müstehcenlik yok. birini hedef alan test yazma.</li>
+    <li>başkası gibi davranma: başkasının nick'ini almaya ya da onun adına test yazmaya çalışma. (bkz: kimlik hırsızlığı)</li>
+    <li>kurala uymayan bir test ya da sonuç görürsen <strong>şikayet</strong> düğmesini kullan.</li>
+    <li>adminler kurallara uymayan testleri, sonuçları ve hesapları haber vermeden kaldırabilir.</li>
   </ul>
+
+  <h2 id="resmi">resmi değildir</h2>
+  <p>${cfg.appName} ekşi sözlük'ün resmi bir parçası değildir; ekşi sözlük ile hiçbir bağı, ortaklığı ya da onayı yoktur. ekşi'ciler için yapılmış bağımsız bir oyuncaktır. ekşi'den sadece herkese açık entry ve profil sayfalarını, sadece doğrulama için okuruz. bir sorun olursa ekşi'ye değil bize kızın. (bkz: alakası yok)</p>
 </article>`;
   return layout(ctx, { title: 'nasıl çalışır', body });
 }
@@ -624,15 +667,32 @@ function safeEvidence(cfg, ev) {
 // ---------------------------------------------------------------------------
 
 export function errorPage(ctx, status, message) {
-  const titles = { 404: 'böyle bir şey yok', 403: 'buraya giremezsin', 410: 'artık yok', 429: 'biraz yavaş', 500: 'bir şeyler patladı' };
+  const ERROR_COPY = {
+    400: { title: 'bir şeyler eksik ya da ters', line: 'formu bir daha kontrol et, olmadıysa sayfayı yenile.' },
+    401: { title: 'önce giriş yap', line: 'kim olduğunu bilmeden kapıyı açamıyoruz. (bkz: ekşi nick)' },
+    403: { title: 'buraya giremezsin', line: 'kapı kilitli, anahtar da sende değil. alınma, kural bu.' },
+    404: { title: 'böyle bir şey yok', line: 'ya silindi ya hiç var olmadı. link bir yerde yamulmuş da olabilir.' },
+    410: { title: 'artık yok', line: 'vardı, gitti. (bkz: her şey geçicidir)' },
+    413: { title: 'bu biraz fazla', line: 'gönderdiğin şey sunucuya sığmadı. kısalt, öyle gel.' },
+    429: { title: 'yavaş ol hocam', line: 'sunucu da insan. biraz soluklan, sonra devam.' },
+    500: { title: 'bir şeyler patladı', line: 'sözlük gibi biz de ara ara çöküyoruz, birazdan tekrar dene.' },
+    503: { title: 'biraz mola', line: 'sunucu nefesleniyor. birazdan tekrar dene.' },
+  };
+  const e = ERROR_COPY[status] || (status >= 500 ? ERROR_COPY[500] : { title: 'hata', line: '' });
+  const isQuiz = status === 404 && /^\/t\//.test(ctx.path || '');
+  const title = isQuiz ? 'böyle bir test yok' : e.title;
+  // 5xx messages are generic anyway, the witty line says it better; 4xx keep the specific reason
+  const msg = status >= 500 || isQuiz ? '' : message || '';
+  const line = isQuiz ? 'ya silindi ya hiç var olmadı. (bkz: link yanlış kopyalanmış)' : e.line;
   const body = html`
 <section class="narrow card center errorbox">
   <p class="err-code">${status}</p>
-  <h1>${titles[status] || 'hata'}</h1>
-  <p>${message || ''}</p>
-  <p>${bkz('ana sayfa', '/')}</p>
+  <h1>${title}</h1>
+  ${msg && msg !== line ? html`<p>${msg}</p>` : ''}
+  ${line ? html`<p class="muted">${line}</p>` : ''}
+  <p>${bkz('ana sayfa', '/')} ${status === 404 ? bkz('keşfet', '/kesfet') : ''}</p>
 </section>`;
-  return layout(ctx, { title: titles[status] || 'hata', body, noindex: true });
+  return layout(ctx, { title, body, noindex: true });
 }
 
 // ---------------------------------------------------------------------------
