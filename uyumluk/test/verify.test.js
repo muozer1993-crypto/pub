@@ -139,7 +139,9 @@ test('ekşi unreachable: queue for an admin, who approves', async () => {
   const stranger = t.client();
   await stranger.page('/');
   assert.equal((await stranger.post(`/api/admin/verifications/${ver.id}/approve`)).status, 404);
-  assert.equal((await admin.post(`/api/admin/verifications/${ver.id}/approve`)).status, 200);
+  // the admin types the author nick read on the evidence page; it must match the claimed nick
+  assert.equal((await admin.post(`/api/admin/verifications/${ver.id}/approve`, { nick: 'başka biri' })).status, 400);
+  assert.equal((await admin.post(`/api/admin/verifications/${ver.id}/approve`, { nick: 'Şanssız' })).status, 200);
   assert.equal((await admin.post(`/api/admin/verifications/${ver.id}/approve`)).status, 404, 'only once');
   assert.equal((await login(t.client(), 'şanssız')).status, 200);
 });

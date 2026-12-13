@@ -454,7 +454,8 @@ export function createApp(cfg) {
 
   router.post('/api/admin/verifications/:id/approve', (ctx) => {
     const admin = requireAdmin(ctx);
-    verify.approve(ctx.params.id, admin);
+    // the author nick the admin read on the evidence page (falls back to the shown nick)
+    verify.approve(ctx.params.id, admin, typeof ctx.body.nick === 'string' ? ctx.body.nick : undefined);
     ctx.json(200, { ok: true });
   });
 

@@ -1,4 +1,4 @@
-import { api, $$, toast, confirmBox } from './lib.js';
+import { api, $$, h, modal, toast, confirmBox } from './lib.js';
 
 const act = (sel, fn) => {
   for (const btn of $$(sel)) {
@@ -13,7 +13,39 @@ const act = (sel, fn) => {
   }
 };
 
-act('[data-approve]', (b) => api('POST', `/api/admin/verifications/${encodeURIComponent(b.dataset.approve)}/approve`, {}));
+// the admin types the author nick exactly as the evidence page shows it; the account is keyed by that
+function askAuthorNick(shown) {
+  return new Promise((resolve) => {
+    let done = false;
+    const input = h('input', { type: 'text', value: shown || '', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'kanıttaki yazar nick\'i' });
+    const finish = (value) => {
+      done = true;
+      m.close();
+      resolve(value);
+    };
+    const form = h(
+      'form',
+      { onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) finish(input.value.trim()); } },
+      h('p', { text: 'kanıt sayfasındaki entry\'nin ya da profilin yazarı kim? ekşi\'de nasıl yazıyorsa öyle yaz. hesap bu nick\'le açılır.' }),
+      input,
+    );
+    const m = modal({
+      title: 'doğrulamayı onayla',
+      body: form,
+      actions: [
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => finish(null) }, 'vazgeç'),
+        h('button', { type: 'button', class: 'btn', onclick: () => { if (input.value.trim()) finish(input.value.trim()); } }, 'onayla'),
+      ],
+      onClose: () => { if (!done) resolve(null); },
+    });
+  });
+}
+
+act('[data-approve]', async (b) => {
+  const nick = await askAuthorNick(b.dataset.nick);
+  if (!nick) throw new Error('vazgeçildi');
+  return api('POST', `/api/admin/verifications/${encodeURIComponent(b.dataset.approve)}/approve`, { nick });
+});
 act('[data-reject]', (b) => api('POST', `/api/admin/verifications/${encodeURIComponent(b.dataset.reject)}/reject`, { note: 'kod bulunamadı' }));
 act('[data-ban]', (b) => api('POST', `/api/admin/users/${b.dataset.ban}/ban`, { banned: b.dataset.banned !== '1' }));
 act('[data-kill]', async (b) => {

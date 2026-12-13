@@ -29,7 +29,8 @@ export function loadConfig(env = process.env, overrides = {}) {
     publicUrl,
     secure: publicUrl.startsWith('https://'),
     appName: env.APP_NAME || 'uyumluk',
-    trustProxy: env.TRUST_PROXY === '1' || env.TRUST_PROXY === 'true',
+    // '1' / 'true' = one trusted proxy hop, a number = that many hops (see proxyHops in http.js)
+    trustProxy: env.TRUST_PROXY || '',
     secret: env.SECRET || '',
     verify, // auto: check ekşi pages, manual: admin approves, dev: no check (local only)
     manualFallback: env.MANUAL_FALLBACK !== '0',
