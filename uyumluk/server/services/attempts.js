@@ -11,6 +11,9 @@ import { publicQuestion, attemptOrder, validateAnswer } from '../../shared/schem
 import { scoreQuiz } from '../../shared/scoring.js';
 import { TIME_GRACE_MS, mutualPercent } from '../../shared/vibes.js';
 
+/** An active attempt counts as "şu an çözüyor" only if it was started or served this recently. */
+export const ACTIVE_WINDOW_MS = 2 * 60 * 60e3;
+
 export function makeAttempts({ cfg, db, quizzes }) {
   const now = () => cfg.now();
 
@@ -129,7 +132,11 @@ export function makeAttempts({ cfg, db, quizzes }) {
     throw new HttpError(500, 'sonuç kaydedilemedi');
   }
 
-  /** What the player sees right now (serves the current question). */
+  /**
+   * What the player sees right now. Untimed questions are served here; a timed
+   * question that has not been shown yet only announces its limit (pending) and
+   * waits for the solver's "hazırım" (POST /ready), so a GET never starts a clock.
+   */
   function state(id, user) {
     let a = load(id, user);
     if (a.status === 'done') return doneState(a);
@@ -140,6 +147,7 @@ export function makeAttempts({ cfg, db, quizzes }) {
       const q = ctx.byId.get(ctx.order[a.cur]);
       if (!q) throw new HttpError(410, 'bu test bozulmuş');
       if (!a.served_at) {
+        if (q.timeLimit) return { status: 'active', attemptId: a.id, index: a.cur, total: ctx.order.length, pending: { timeLimit: q.timeLimit } };
         db.run('UPDATE attempts SET served_at = ? WHERE id = ? AND served_at IS NULL', now(), a.id);
         a = db.get('SELECT * FROM attempts WHERE id = ?', a.id);
       }
@@ -246,8 +254,15 @@ export function makeAttempts({ cfg, db, quizzes }) {
       .map((r) => ({ ...r, active: false }));
   }
 
+  /** Attempts in progress right now: abandoned ones (untouched for 2 hours) do not count. */
   function activeCount(quizId) {
-    return db.get("SELECT COUNT(*) AS c FROM attempts WHERE quiz_id = ? AND status = 'active'", quizId).c;
+    const since = now() - ACTIVE_WINDOW_MS;
+    return db.get(
+      "SELECT COUNT(*) AS c FROM attempts WHERE quiz_id = ? AND status = 'active' AND (started_at >= ? OR served_at >= ?)",
+      quizId,
+      since,
+      since,
+    ).c;
   }
 
   function listForSolver(userId) {
@@ -304,6 +319,25 @@ export function makeAttempts({ cfg, db, quizzes }) {
 
 
   // @@slot:player
+  /**
+   * The solver tapped "hazırım": serve the current question and start its clock
+   * (once; a repeat or a reload keeps the original served_at). `index`, when
+   * given, must be the question the solver saw announced, so a stale tap from
+   * another tab never starts the clock of a question nobody has looked at.
+   */
+  api.ready = function ready(id, user, { index } = {}) {
+    const a0 = load(id, user);
+    if (a0.status === 'done') return doneState(a0);
+    const ctx = context(a0);
+    db.tx(() => {
+      const a = settle(db.get('SELECT * FROM attempts WHERE id = ?', a0.id), ctx);
+      if (a.status !== 'active' || a.served_at) return;
+      if (Number.isInteger(index) && index !== a.cur) return;
+      if (!ctx.byId.get(ctx.order[a.cur])) throw new HttpError(410, 'bu test bozulmuş');
+      db.run("UPDATE attempts SET served_at = ? WHERE id = ? AND cur = ? AND status = 'active' AND served_at IS NULL", now(), a.id, a.cur);
+    });
+    return state(id, user);
+  };
 
 
   return api;

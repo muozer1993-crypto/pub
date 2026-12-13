@@ -459,6 +459,13 @@ export function createApp(cfg) {
 
 
   // @@slot:player
+  // the "hazırım" tap before a timed question: only now does its clock start
+  router.post('/api/attempts/:id/ready', (ctx) => {
+    const u = requireUser(ctx);
+    limit(ctx, 'aready', 120, 60e3, u.id);
+    const index = ctx.body && Number.isInteger(ctx.body.index) ? ctx.body.index : undefined;
+    ctx.json(200, attempts.ready(ctx.params.id, u, { index }));
+  });
 
 
   // @@slot:lint
