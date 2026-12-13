@@ -23,9 +23,9 @@ function startForm() {
       { class: 'field' },
       h('span', { text: data.reset ? 'yeni şifre' : 'burada kullanacağın şifre' }),
       h('input', { name: 'password', type: 'password', required: true, minlength: 8, autocomplete: 'new-password' }),
-      h('small', { class: 'muted', text: 'en az 8 karakter. ekşi şifren değil! ekşi şifreni kimseye verme.' }),
+      h('small', { class: 'muted', text: 'en az 8 karakter. ekşi şifren olmasın! ekşi şifreni kimseye verme.' }),
     ),
-    h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'adult' }), h('span', { text: '18 yaşından büyüğüm ve kuralları okudum' })),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'adult' }), h('span', { text: '18 yaşını doldurdum ve kuralları okudum' })),
     err,
     h('button', { class: 'btn btn-block', type: 'submit' }, 'kod al'),
   );
@@ -67,7 +67,7 @@ function codeView() {
     h('ol', { class: 'steps-list' },
       h('li', null, 'ekşi\'de kendi entry\'lerinden birini düzenle ve sonuna kodu ekle, mesela: ', h('code', { text: `edit: ${s.code}` }), '. yeni entry açmana gerek yok; çaylaklar da yapabilir.'),
       h('li', null, 'entry\'nin tarihine tıkla, adres çubuğundaki …/entry/123456 linkini kopyala.'),
-      h('li', null, 'aşağıya yapıştırıp "kontrol et"e bas. doğrulandıktan sonra kodu silebilirsin.'),
+      h('li', null, data.mode === 'manual' ? 'aşağıya yapıştırıp "kodu yazdım, onaya gönder"e bas. admin onaylayana kadar kodu silme.' : 'aşağıya yapıştırıp "kontrol et"e bas. doğrulandıktan sonra kodu silebilirsin.'),
     ),
     h('label', { class: 'field' }, h('span', { text: 'entry linki ya da numarası' }), entryInput),
   );
@@ -77,7 +77,7 @@ function codeView() {
     h('ol', { class: 'steps-list' },
       h('li', null, 'ekşi\'de ', h('a', { href: s.profileUrl, target: '_blank', rel: 'noopener noreferrer nofollow' }, 'profiline git ↗'), ' ve "biyografi düzenle"ye bas.'),
       h('li', null, 'kodu biyografine düz yazı olarak ekle ve kaydet.'),
-      h('li', null, 'buraya dön, "kontrol et"e bas. bitince kodu silebilirsin.'),
+      h('li', null, data.mode === 'manual' ? 'buraya dön, "kodu yazdım, onaya gönder"e bas. admin onaylayana kadar kodu silme.' : 'buraya dön, "kontrol et"e bas. doğrulandıktan sonra kodu silebilirsin.'),
     ),
     h('p', { class: 'small muted', text: 'biyografi bazen geç güncellenir; olmazsa entry yöntemini dene.' }),
   );
@@ -147,7 +147,7 @@ function codeView() {
     'div',
     { class: 'reg-code' },
     codeBox,
-    h('p', { class: 'small muted', text: `kod ${left} dakika geçerli ve sadece bu tarayıcıda işe yarar. biri senden bu kodu yazmanı istiyorsa yazma: kendi kodun değilse onun hesabını onaylamış olursun.${s.purpose === 'reset' ? ' bu nick burada kayıtlı: doğrulanınca şifren yenisiyle değişir ve diğer oturumlar kapanır.' : ''}` }),
+    h('p', { class: 'small muted', text: `kod ${left} dakika geçerli ve sadece bu tarayıcıda işe yarar. biri senden bir kod yazmanı isterse yazma: kendi kodun değilse onun hesabını onaylamış olursun.${s.purpose === 'reset' ? ' bu nick burada kayıtlı: doğrulanınca şifren yenisiyle değişir ve diğer oturumlar kapanır.' : ''}` }),
     methods.length > 1 ? tabs : null,
     entryPane,
     bioPane,

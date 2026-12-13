@@ -13,7 +13,7 @@ export const asset = (p) => `/static/${p}?v=${ASSET_V}`;
 export function layout(ctx, opts) {
   const { cfg } = ctx;
   const user = ctx.user;
-  const title = opts.title ? `${opts.title} · ${cfg.appName}` : `${cfg.appName} · ekşi'ciler için uyum testi`;
+  const title = opts.title ? `${opts.title} · ${cfg.appName}` : `${cfg.appName} · ekşiciler için uyum testi`;
   const desc = opts.description || 'kendi uyum testini hazırla, ekşi\'de linkini paylaş. çözen herkes tek hakla çözer ve sadece toplam uyumu görür.';
   const ogTitle = opts.ogTitle || opts.title || cfg.appName;
   return html`<!doctype html>
@@ -61,7 +61,7 @@ ${opts.body}
 </main>
 <footer class="foot">
   <div class="foot-in">
-    <p><strong>${cfg.appName}</strong> ekşi sözlük'ün resmi bir parçası değildir; ekşi sözlük ile hiçbir bağı, ortaklığı ya da onayı yoktur. ekşi'ciler için yapılmış bağımsız bir oyuncaktır. 18 yaş ve üstü içindir.</p>
+    <p><strong>${cfg.appName}</strong> ekşi sözlük'ün resmi bir parçası değildir; ekşi sözlük ile hiçbir bağı, ortaklığı ya da onayı yoktur. ekşiciler için yapılmış bağımsız bir oyuncaktır. 18 yaş ve üstü içindir.</p>
     <p class="foot-links"><a href="/nasil">nasıl çalışır</a> · <a href="/nasil#hile">hile koruması</a> · <a href="/nasil#gizlilik">gizlilik</a> · <a href="/nasil#kurallar">kurallar</a> · <a href="/nasil#resmi">resmi değildir</a></p>
     <p class="small muted">ekşi şifreni asla sormayız. soran olursa o biz değiliz. (bkz: oltalama)</p>
   </div>

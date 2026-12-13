@@ -15,7 +15,7 @@ export function homePage(ctx, { stats }) {
   const body = html`
 <section class="hero">
   <div class="hero-text">
-    <p class="kicker">ekşi'ciler için uyum testi</p>
+    <p class="kicker">ekşiciler için uyum testi</p>
     <h1>kafa dengini bul.<br><span class="grad">menemen kavgasını sonra yaparsınız.</span></h1>
     <p class="lead">sorularını sen yazarsın: boydan menemene, red flag şarkıcılardan "duktur yok mu duktur"a kadar. her cevaba <strong>gizlice</strong> bir puan iliştirirsin. çözen tek hakla çözer, puan dökümü görmez, sadece toplam uyumunu görür ve ekran görüntüsünü atar.</p>
     <div class="cta-row">
@@ -90,14 +90,14 @@ export function registerPage(ctx, { verification, reset, next }) {
     <p class="muted">${
       reset
         ? "nick'in sahibi olduğunu bir kez daha kanıtla, yeni şifreni belirle. unutmak insana mahsus."
-        : "ekşi'nin üçüncü taraflara açık bir \"ekşi ile giriş\" sistemi yok (bu site resmi değildir, ekşi ile bir bağı yoktur). o yüzden nick'in senin olduğunu eski usul kanıtlıyoruz: sana bir kod veriyoruz, sen onu ekşi'de kendi bir entry'ne ya da biyografine yazıyorsun, biz o herkese açık sayfaya bakıp görüyoruz. ekşi şifreni asla sormayız; soran olursa o biz değiliz."
+        : "ekşi'nin üçüncü taraflara açık bir \"ekşi ile giriş\" sistemi yok (bu site resmi değildir, ekşi ile bir bağı yoktur). o yüzden nick'in senin olduğunu eski usul kanıtlıyoruz: sana bir kod veriyoruz, sen onu ekşi'de kendi entry'lerinden birine ya da biyografine yazıyorsun, biz o herkese açık sayfaya bakıp görüyoruz. ekşi şifreni asla sormayız; soran olursa o biz değiliz."
     }</p>
     <div id="register-app" class="reg"></div>
   </div>
   <details class="card faq">
     <summary>kodu nereye yazacağım?</summary>
     <ol>
-      <li><strong>entry (önerilen):</strong> kendi entry'lerinden birini düzenle, sonuna "edit: uyumluk-xxxxxx" diye kodu ekle (testini paylaşacağın entry de olur). entry'nin tarihine tıklayıp çıkan linki buraya yapıştır. çaylak entry'leri de direkt linkle görünür, yani çaylaklar da yapabilir. sadece kodu içeren yeni entry açma, moderasyona takılır, (bkz: boş entry).</li>
+      <li><strong>entry (önerilen):</strong> kendi entry'lerinden birini düzenle, sonuna "edit: uyumluk-xxxxxx" diye kodu ekle (testini paylaşacağın entry de olur). entry'nin tarihine tıklayıp çıkan linki buraya yapıştır. çaylak entry'leri de direkt linkle görünür, yani çaylaklar da yapabilir. sadece kodu içeren yeni bir entry girme, moderasyona takılır. (bkz: boş entry)</li>
       <li><strong>biyografi:</strong> ekşi'de profiline git, "biyografi düzenle" ile kodu ekle ve kaydet.</li>
       <li><strong>ikisi de olmadıysa:</strong> ekşi bazen kapıdaki bot duvarıyla bizi de durdurur. o zaman "admin onayına gönder" seçeneği çıkar; bir admin kodu senin entry'nde ya da biyografinde gözüyle görüp onaylar.</li>
     </ol>
@@ -249,7 +249,7 @@ export function quizPage(ctx, { quiz, data, attempt, solves, isOwner }) {
   } else if (attempt && attempt.status === 'done' && attempt.percent !== null && attempt.percent !== undefined) {
     cta = html`<div class="note">bu testi çözdün. tek hak vardı, kullandın. sonuç kartın şu an kapalı.</div><a class="btn btn-lg" href="/sonucum/${attempt.id}">sonucuma git</a>`;
   } else if (attempt && attempt.status === 'done') {
-    cta = html`<div class="note">bu testi bu nickle daha önce çözmüşsün (sonuç kartı artık yok: hesap silinmiş ya da kart kaldırılmış). tek hak kuralı yüzünden tekrar çözülemiyor.</div>`;
+    cta = html`<div class="note">bu testi bu nick'le daha önce çözmüşsün (sonuç kartı artık yok: hesap silinmiş ya da kart kaldırılmış). tek hak kuralı yüzünden tekrar çözülemiyor.</div>`;
   } else if (attempt) {
     const retry = cfg.moderation ? cfg.moderation.retryOf(attempt.id) : null;
     cta = retry
@@ -260,13 +260,13 @@ export function quizPage(ctx, { quiz, data, attempt, solves, isOwner }) {
   } else if (quiz.status !== 'open') {
     cta = html`<div class="note">bu test şu an yeni çözüm kabul etmiyor.</div>`;
   } else if (!u) {
-    cta = html`<a class="btn btn-lg" href="/giris?next=${encodeURIComponent(`/t/${quiz.slug}`)}">ekşi nickinle giriş yap ve başla</a><p class="small muted">hesabın yok mu? <a href="/kayit?next=${encodeURIComponent(`/t/${quiz.slug}`)}">1 dakikada kayıt ol</a></p>`;
+    cta = html`<a class="btn btn-lg" href="/giris?next=${encodeURIComponent(`/t/${quiz.slug}`)}">ekşi nick'inle giriş yap ve başla</a><p class="small muted">hesabın yok mu? <a href="/kayit?next=${encodeURIComponent(`/t/${quiz.slug}`)}">1 dakikada kayıt ol</a></p>`;
   } else {
     cta = html`<button class="btn btn-lg" id="start" data-slug="${quiz.slug}">başla</button>`;
   }
   const body = html`
 <article class="quiz-hero card">
-  <p class="kicker">uyum testi · ${nickTag(cfg, quiz.owner_nick)} ${quiz.owner_verified ? html`<span class="ok" title="doğrulanmış ekşi nicki">✓</span>` : ''} · ${eksiLink(cfg, quiz.owner_nick)}</p>
+  <p class="kicker">uyum testi · ${nickTag(cfg, quiz.owner_nick)} ${quiz.owner_verified ? html`<span class="ok" title="doğrulanmış ekşi nick'i">✓</span>` : ''} · ${eksiLink(cfg, quiz.owner_nick)}</p>
   <h1>${data.title}</h1>
   ${data.intro ? html`<div class="intro">${paragraphs(data.intro)}</div>` : ''}
   <ul class="facts">
@@ -279,10 +279,10 @@ export function quizPage(ctx, { quiz, data, attempt, solves, isOwner }) {
     <h2>kurallar</h2>
     <ul>
       <li><strong>tek hak.</strong> bir kere çözersin, tekrar yok.</li>
-      <li><strong>geri dönüş yok.</strong> her cevap "kilitle" deyince kilitlenir.</li>
+      <li><strong>geri dönüş yok.</strong> "kilitle"ye basınca cevabın kilitlenir.</li>
       <li><strong>doğru/yanlış söylenmez.</strong> sonunda sadece toplam uyumunu görürsün.</li>
-      ${timed ? html`<li><strong>süreli sorular</strong> sunucuda ölçülür; sayfayı yenilemek süreyi durdurmaz. süreli sorularda sekme değiştirmek kayda geçer 👀</li>` : ''}
-      ${s.ownerSeesAnswers ? html`<li><strong>${quiz.owner_nick ? `@${quiz.owner_nick}` : 'test sahibi'} cevaplarını görebilir.</strong> boyunu, kilonu yazdıysan o da görür.</li>` : html`<li>test sahibi sadece toplam uyumunu görür, tek tek cevaplarını görmez.</li>`}
+      ${timed ? html`<li><strong>süreli sorularda</strong> süre sunucuda tutulur; sayfayı yenilemek süreyi durdurmaz. sekme değiştirmek de kayda geçer 👀</li>` : ''}
+      ${s.ownerSeesAnswers ? html`<li><strong>${quiz.owner_nick ? `@${quiz.owner_nick}` : 'test sahibi'} cevaplarını görebilir.</strong> boyunu, kilonu yazdıysan o da görür.</li>` : html`<li>test sahibi tek tek cevaplarını görmez; toplam uyumunu ve kaç ⛔ / 🌟 aldığını görür.</li>`}
       <li>sonucun bir doğrulama linkiyle gelir; ekran görüntüsü alıp gönderebilirsin.</li>
     </ul>
   </div>
@@ -346,9 +346,9 @@ export function resultPage(ctx, { a, rank, viewer, settings, mutual, v, backUrl 
     <div class="cta-row">
       <button class="btn" id="dl-png">resim olarak indir</button>
       <button class="btn btn-ghost" data-copy="${verifyUrl}">linki kopyala</button>
-      <button class="btn btn-ghost" id="copy-entry">entry metni kopyala</button>
+      <button class="btn btn-ghost" id="copy-entry">entry metnini kopyala</button>
     </div>
-    ${viewer === 'solver' && settings.outro ? html`<div class="card outro"><h3>@${a.owner_nick}'dan not</h3>${paragraphs(settings.outro)}</div>` : ''}
+    ${viewer === 'solver' && settings.outro ? html`<div class="card outro"><h3>@${a.owner_nick} not bırakmış</h3>${paragraphs(settings.outro)}</div>` : ''}
     ${secretOpen ? html`<div class="card secret"><h3>🔓 kilitli mesaj açıldı</h3>${paragraphs(settings.secretText)}</div>` : ''}
     ${secretLocked ? html`<div class="card secret secret-locked"><h3>🔒 kilitli mesaj</h3><p>bu testte %${settings.secretThreshold} ve üstü çıkanlara özel bir mesaj var. bu sefer olmadı.</p></div>` : ''}
     ${
@@ -542,7 +542,7 @@ ${
 export function profilePage(ctx, { nick, quizzes, verified }) {
   const cfg = ctx.cfg;
   const body = html`
-<section class="panel-head"><div><h1>@${nick} ${verified ? html`<span class="ok" title="doğrulanmış ekşi nicki">✓</span>` : ''}</h1><p class="muted">${eksiLink(cfg, nick)}</p></div>
+<section class="panel-head"><div><h1>@${nick} ${verified ? html`<span class="ok" title="doğrulanmış ekşi nick'i">✓</span>` : ''}</h1><p class="muted">${eksiLink(cfg, nick)}</p></div>
   ${ctx.user && ctx.user.nick !== nick ? html`<div class="cta-row"><button class="link-btn report-link" data-report-kind="user" data-report-target="${nick}">🚩 şikayet et</button></div>` : ''}</section>
 <section class="card">
   <h2>herkese açık testleri</h2>
@@ -573,12 +573,12 @@ export function howPage(ctx) {
 
   <h2 id="sahip">test sahibi ne yapar?</h2>
   <ul>
-    <li>soru ekler: ${Object.values(TYPES).map((t, i) => html`${i ? ', ' : ''}<strong>${t.label}</strong>`)}. istersen hazır soru bankasından seçer.</li>
+    <li>soru ekler: ${Object.values(TYPES).map((t, i) => html`${i ? ', ' : ''}<strong>${t.label}</strong>`)}. isterse hazır soru bankasından seçer.</li>
     <li>her soruya gizli bir <strong>önem</strong> verir: "sadece eğlence"den "hayati"ye kadar.</li>
     <li>her cevaba gizlice bir işaret iliştirir: ⛔ kırmızı çizgi, 🚩 red flag, 😐 nötr, 💚 green flag, 💖 tam aradığım, 🌟 altın cevap.</li>
-    <li>sayı sorularında (boy, kilo, yaş, uyku saati...) bir <strong>ideal aralık</strong> ve <strong>kırmızı çizgiler</strong> belirler; istersen çizginin ötesi direkt ⛔ olur.</li>
+    <li>sayı sorularında (boy, kilo, yaş, uyku saati...) bir <strong>ideal aralık</strong> ve <strong>kırmızı çizgiler</strong> belirler; isterse çizginin ötesi direkt ⛔ olur.</li>
     <li>yazılı cevaplı sorularda kabul edilen cevapları ve "bilirse / bilmezse" ne olacağını seçer. nerd sevmiyorsan genel kültür sorusunu tuzak yap: bilen 🚩 alsın. (bkz: bilgi yüktür)</li>
-    <li>istersen soruya süre koyar, zeka ve meme sorularında google'a bakılmasın diye.</li>
+    <li>isterse soruya süre koyar, zeka ve meme sorularında google'a bakılmasın diye.</li>
   </ul>
 
   <h2 id="puan">puan nasıl hesaplanır?</h2>
@@ -590,7 +590,7 @@ export function howPage(ctx) {
   <h3>soru başına puan (0–1)</h3>
   <ul>
     <li><strong>tek seçim:</strong> seçtiğin cevabın gizli işaretinin puanı.</li>
-    <li><strong>çoklu seçim:</strong> test sahibinin sevdiği seçeneklerden ne kadarını seninle paylaştığına bakılır; sevmediği (🚩, ⛔) seçenekleri işaretlemek puandan düşer. yani "hepsini seçeyim de biri tutar" taktiği işlemez, az seçip kaçmak da kurtarmaz.</li>
+    <li><strong>çoklu seçim:</strong> test sahibinin sevdiği seçeneklerin ne kadarını senin de seçtiğine bakılır; sevmediği (🚩, ⛔) seçenekleri işaretlemek puandan düşer. yani "hepsini seçeyim de biri tutar" taktiği işlemez, az seçip kaçmak da kurtarmaz.</li>
     <li><strong>sayı:</strong> ideal aralıktaysan tam puan. aralıktan uzaklaştıkça puan yumuşakça azalır ve kırmızı çizgide sıfıra iner; ya hep ya hiç değil.</li>
     <li><strong>sıralama:</strong> senin sıran test sahibinin ideal sırasına ne kadar uzaksa o kadar az puan.</li>
     <li><strong>yazılı:</strong> türkçe karakter, büyük/küçük harf, noktalama ve ufak yazım hataları affedilir; "lülülü" ile "lülülülülülü" aynı sayılır. sayı modunda "dokuz", "kırk yedi", "ikinci" gibi yazılar da anlaşılır.</li>
@@ -614,7 +614,7 @@ export function howPage(ctx) {
     <li><strong>soru soru:</strong> sorular tek tek gelir, cevap verince kilitlenir. geri dönüş yok, ileri atlama yok, iki kere cevaplamak yok.</li>
     <li><strong>süre sunucuda:</strong> sayaç sunucuda tutulur; sayfayı yenilemek, sekmeyi kapatmak süreyi durdurmaz. süre bittikten sonra gelen cevap kabul edilmez, o soru en kötü cevap sayılır.</li>
     <li><strong>karışık sıra:</strong> seçeneklerin sırası her çözende farklı karışır, sıralama soruları da hiçbir zaman ideal sırayla başlamaz. "b şıkkı" taktiği işlemez.</li>
-    <li><strong>döküm yok:</strong> sonunda sadece toplam uyum görünür; soru soru dökümü sadece test sahibi görür.</li>
+    <li><strong>döküm yok:</strong> sonunda sadece toplam uyum görünür; soru soru dökümünü sadece test sahibi görür, o da "cevapları görebileyim" açıksa.</li>
     <li><strong>sekme takibi:</strong> süreli sorularda sekme değiştirirsen test sahibi 👀 sayısını görür.</li>
     <li><strong>photoshop yemez:</strong> her sonuç kartında bir doğrulama kodu var; kod <code>/s/kod</code> adresinde açılır. düzenlenmiş ekran görüntüsünü link yalanlar.</li>
     <li><strong>sürümler:</strong> test sahibi soruları sonradan değiştirse de eski sonuçlar eski sürümle kalır.</li>
@@ -623,11 +623,11 @@ export function howPage(ctx) {
   <h2 id="dogrulama">ekşi doğrulaması</h2>
   <p>ekşi sözlük'ün üçüncü taraflara açık bir "ekşi ile giriş" sistemi yok. o yüzden nick'in senin olduğunu eski usul kanıtlıyoruz:</p>
   <ol>
-    <li><strong>önce entry yolu (önerilen):</strong> sana tek kullanımlık bir kod veriyoruz (<code>uyumluk-xxxxxx</code>). kendi entry'lerinden birine "edit:" diye ekliyorsun, entry linkini yapıştırıyorsun. biz o entry'nin herkese açık sayfasına bakıyoruz: yazarı sen misin, kod entry'nin içinde mi.</li>
+    <li><strong>önce entry yolu (önerilen):</strong> sana tek kullanımlık bir kod veriyoruz (<code>uyumluk-xxxxxx</code>). kodu kendi entry'lerinden birine "edit:" diye ekliyorsun, entry linkini yapıştırıyorsun. biz o entry'nin herkese açık sayfasına bakıyoruz: yazarı sen misin, kod entry'nin içinde mi.</li>
     <li><strong>olmazsa biyografi:</strong> aynı kodu ekşi profilindeki biyografine yazıyorsun, biz herkese açık profil sayfana bakıyoruz.</li>
     <li><strong>ekşi kapıyı kapatırsa admin:</strong> ekşi bazen sunuculardan gelen istekleri bot duvarına takar. o zaman "admin onayına gönder" seçeneği çıkar; bir admin kodu senin entry'nde ya da biyografinde gözüyle görüp onaylar.</li>
   </ol>
-  <p><strong>ekşi şifreni asla sormayız.</strong> burada kullandığın şifre bu siteye özel, ayrı bir şifre. biri senden ekşi şifreni ya da "şu kodu entry'ne yaz" diye başka bir kod isterse o biz değiliz. doğrulama bitince kodu entry'nden silebilirsin.</p>
+  <p><strong>ekşi şifreni asla sormayız.</strong> burada kullandığın şifre bu siteye özel, ayrı bir şifre. biri senden ekşi şifreni isterse ya da "şu kodu entry'ne yaz" diye başka bir kod verirse, o biz değiliz. doğrulama bitince kodu entry'nden silebilirsin.</p>
 
   <h2 id="gizlilik">gizlilik</h2>
   <ul>
@@ -635,13 +635,13 @@ export function howPage(ctx) {
     <li><strong>kim neyi görür:</strong>
       <ul>
         <li>çözen: sadece kendi toplam uyumunu (ve varsa açılan kilitli mesajı).</li>
-        <li>test sahibi: testini kimin çözdüğünü, herkesin toplam uyumunu ve soru soru dökümünü. test ayarı açıksa verilen cevapları da görür; bu çözmeden önce sana söylenir.</li>
+        <li>test sahibi: testini kimin çözdüğünü, herkesin toplam uyumunu, ⛔ / 🌟 / 👀 sayılarını ve soru başına ortalamaları. test ayarı açıksa verilen cevapları ve soru soru dökümünü de görür; bu çözmeden önce sana söylenir.</li>
         <li>karşılıklı uyum: sadece iki taraf görür.</li>
-        <li>herkes: sadece keşfet'e konmuş testleri ve sana linki verilen sonuç kartlarını.</li>
+        <li>herkes: keşfet'e konmuş testleri, linki kendisiyle paylaşılan testleri ve sonuç kartlarını.</li>
       </ul>
     </li>
     <li><strong>sonuç kartları arama motorlarına kapalı:</strong> kart sayfaları <code>noindex</code>; linkleri tahmin edilemez, sadece paylaştığın kişiler görür.</li>
-    <li><strong>çerezler:</strong> tek çerezimiz oturum ve güvenlik çerezi. reklam yok, takip yok, satacak verimiz de yok.</li>
+    <li><strong>çerezler:</strong> sadece oturum, güvenlik ve doğrulama için gereken çerezler var. reklam yok, takip yok, satacak verimiz de yok.</li>
     <li><strong>hesap silme:</strong> hesabını <a href="/panel#hesap">hesap sayfasından</a> (panelim → hesap) silebilirsin. testlerin, cevapların ve sonuçların silinir. geriye sadece nick'inin geri döndürülemez bir hmac özeti kalır; o da aynı nick'le gelip daha önce çözdüğün testleri yeniden çözemeyesin diye.</li>
   </ul>
 

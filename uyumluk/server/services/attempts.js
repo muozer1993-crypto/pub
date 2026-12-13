@@ -24,7 +24,7 @@ export function makeAttempts({ cfg, db, quizzes }) {
   }
 
   function start(user, quiz) {
-    if (!user.verified_at) throw new HttpError(403, 'çözmek için ekşi nickini doğrulaman lazım');
+    if (!user.verified_at) throw new HttpError(403, 'çözmek için ekşi nick\'ini doğrulaman lazım');
     if (quiz.owner_id === user.id) throw new HttpError(403, 'kendi testini çözemezsin: düzenleme ekranındaki önizlemeyi kullan');
     if (db.get('SELECT 1 AS x FROM quiz_blocks b JOIN users u ON u.nick_key = b.nick_key WHERE b.owner_id = ? AND u.id = ?', quiz.owner_id, user.id)) {
       throw new HttpError(403, 'test sahibi seni bu testten uzak tutmak istemiş. sözlük geniş.');

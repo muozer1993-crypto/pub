@@ -67,9 +67,9 @@ export const BANDS = [
   { min: 80, label: 'şükela uyum', emoji: '😍', bkz: 'şükela', line: 'mesaj kutusu seni bekler' },
   { min: 70, label: 'bi kahve içilir', emoji: '☕', bkz: 'tanışma kahvesi', line: 'kahve senden, menemen kavgası sonra' },
   { min: 60, label: 'kısmetse olur', emoji: '😏', bkz: 'kısmet', line: 'olur mu olur, nazar değmesin' },
-  { min: 50, label: 'yazı tura', emoji: '🤔', bkz: 'fifty fifty', line: 'para havada, karar sizde' },
+  { min: 50, label: 'yazı tura', emoji: '🤔', bkz: 'yarı yarıya', line: 'para havada, karar sizde' },
   { min: 40, label: 'kanka zone', emoji: '🤝', bkz: 'friendzone', line: 'iyi arkadaş olursunuz, maç izlenir' },
-  { min: 30, label: 'elma ile armut', emoji: '🍐', bkz: 'elma ile armutu toplamak', line: 'ikiniz de meyvesiniz, ama işte' },
+  { min: 30, label: 'elma ile armut', emoji: '🍐', bkz: 'elma ile armudu toplamak', line: 'ikiniz de meyvesiniz, ama işte' },
   { min: 15, label: 'zorlama aşk', emoji: '😬', bkz: 'zorlama aşk', line: 'olmayınca olmuyor, zorlamayalım' },
   { min: 0, label: 'kedi köpek', emoji: '🐾', bkz: 'kedi köpek gibi', line: 'sözlük geniş, herkesin bir kapağı var' },
 ];
