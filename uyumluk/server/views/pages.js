@@ -184,7 +184,7 @@ ${
           (s) => html`<li class="arow">${
             s.status === 'active'
               ? html`<a href="/t/${s.slug}">${s.title || 'test'}</a><span class="chip">yarım kaldı</span><a class="btn btn-sm" href="/t/${s.slug}/coz">devam et</a>`
-              : html`<a href="${s.code ? `/s/${s.code}` : `/t/${s.slug}`}">${s.title || '(silinmiş test)'}</a><span class="arow-num">${pct(s.percent)}</span>${bandTag(s.percent)}<span class="muted small">${nickTag(cfg, s.owner_nick, { link: false })} · ${timeAgo(s.finished_at, cfg.now())}</span>`
+              : html`<a href="${s.code ? `/s/${s.code}` : `/sonucum/${s.id}`}">${s.title || '(silinmiş test)'}</a><span class="arow-num">${pct(s.percent)}</span>${bandTag(s.percent)}<span class="muted small">${nickTag(cfg, s.owner_nick, { link: false })} · ${timeAgo(s.finished_at, cfg.now())}</span>`
           }</li>`,
         )}</ul>`
       : html`<div class="empty"><p>daha kimsenin testini çözmedin. hiç mi merak etmedin? (bkz: <a href="/kesfet">keşfet</a>)</p></div>`
@@ -246,6 +246,8 @@ export function quizPage(ctx, { quiz, data, attempt, solves, isOwner }) {
       <div class="cta-row"><button class="btn" data-copy="${cfg.publicUrl}/t/${quiz.slug}">linki kopyala</button><a class="btn btn-ghost" href="/panel/test/${quiz.id}/sonuclar">sonuçlar</a></div>`;
   } else if (attempt && attempt.status === 'done' && attempt.code) {
     cta = html`<div class="note">bu testi çözdün. tek hak vardı, kullandın 🙂</div><a class="btn btn-lg" href="/s/${attempt.code}">sonucumu gör</a>`;
+  } else if (attempt && attempt.status === 'done' && attempt.percent !== null && attempt.percent !== undefined) {
+    cta = html`<div class="note">bu testi çözdün. tek hak vardı, kullandın. sonuç kartın şu an kapalı.</div><a class="btn btn-lg" href="/sonucum/${attempt.id}">sonucuma git</a>`;
   } else if (attempt && attempt.status === 'done') {
     cta = html`<div class="note">bu testi bu nickle daha önce çözmüşsün (sonuç kartı artık yok: hesap silinmiş ya da kart kaldırılmış). tek hak kuralı yüzünden tekrar çözülemiyor.</div>`;
   } else if (attempt) {
@@ -736,12 +738,17 @@ export function errorPage(ctx, status, message) {
 
 // @@slot:result
 /** The solver's own page for a result whose public card was taken down. */
-export function revokedCardPage(ctx, { a, quiz }) {
+export function revokedCardPage(ctx, { a, quiz, removedByAdmin = false }) {
   const body = html`
 <section class="card revoked-card">
   <h1>kartın kaldırıldı</h1>
-  <p>“${(quiz && quiz.title) || 'silinmiş test'}” sonucunun herkese açık linki artık açılmıyor. sonuç silinmedi, sadece kart ortada yok. ${bkz('görünmezlik pelerini')}</p>
-  <div class="cta-row"><button class="btn" id="card-new">yeni kart linki</button><a class="btn btn-ghost" href="/panel">panele dön</a></div>
+  ${
+    removedByAdmin
+      ? html`<p>“${(quiz && quiz.title) || 'silinmiş test'}” sonucunun kartı şikayet üzerine yönetici tarafından kaldırıldı. sonuç kayıtlı ama yeni kart linki verilemiyor.</p>
+  <div class="cta-row"><a class="btn btn-ghost" href="/panel">panele dön</a></div>`
+      : html`<p>“${(quiz && quiz.title) || 'silinmiş test'}” sonucunun herkese açık linki artık açılmıyor. sonuç silinmedi, sadece kart ortada yok. ${bkz('görünmezlik pelerini')}</p>
+  <div class="cta-row"><button class="btn" id="card-new">yeni kart linki</button><a class="btn btn-ghost" href="/panel">panele dön</a></div>`
+  }
 </section>`;
   return layout(ctx, { title: 'kart kaldırıldı', body, script: 'result', noindex: true, data: { attemptId: a.id } });
 }

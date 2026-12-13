@@ -29,7 +29,7 @@ export function makeAttempts({ cfg, db, quizzes }) {
     if (db.get('SELECT 1 AS x FROM quiz_blocks b JOIN users u ON u.nick_key = b.nick_key WHERE b.owner_id = ? AND u.id = ?', quiz.owner_id, user.id)) {
       throw new HttpError(403, 'test sahibi seni bu testten uzak tutmak istemiş. sözlük geniş.');
     }
-    const existing = db.get('SELECT id, status, code FROM attempts WHERE quiz_id = ? AND solver_id = ?', quiz.id, user.id);
+    const existing = db.get('SELECT id, status, code, percent FROM attempts WHERE quiz_id = ? AND solver_id = ?', quiz.id, user.id);
     if (existing) return existing;
     if (quiz.status !== 'open' || !quiz.version_id) throw new HttpError(403, 'bu test şu an yeni çözüm kabul etmiyor');
     const v = quizzes.version(quiz.version_id);
@@ -46,10 +46,10 @@ export function makeAttempts({ cfg, db, quizzes }) {
         JSON.stringify(order),
         now(),
       );
-      return { id: Number(r.lastInsertRowid), status: 'active', code: null };
+      return { id: Number(r.lastInsertRowid), status: 'active', code: null, percent: null };
     } catch (e) {
       if (/UNIQUE/.test(String(e.message))) {
-        return db.get('SELECT id, status, code FROM attempts WHERE quiz_id = ? AND solver_id = ?', quiz.id, user.id);
+        return db.get('SELECT id, status, code, percent FROM attempts WHERE quiz_id = ? AND solver_id = ?', quiz.id, user.id);
       }
       throw e;
     }
@@ -321,6 +321,12 @@ export function makeAttempts({ cfg, db, quizzes }) {
 
   // @@slot:result
   /** Solver-only: take the public card down (code = NULL) or issue a fresh link. */
+  /** An admin took this result's card down after reports (see moderation.resolve). */
+  function cardRemovedByAdmin(a) {
+    return !!db.get("SELECT 1 AS x FROM audit WHERE action = 'card_removed' AND detail = ? LIMIT 1", `${a.id}:${a.try_num}`);
+  }
+  api.cardRemovedByAdmin = cardRemovedByAdmin;
+
   api.card = function card(id, user, action) {
     const a = load(id, user);
     if (a.status !== 'done' || a.percent === null) throw new HttpError(404, 'çözüm bulunamadı');
@@ -329,6 +335,7 @@ export function makeAttempts({ cfg, db, quizzes }) {
       return { code: null };
     }
     if (action !== 'new') throw new HttpError(400, 'ne yapacağımı anlamadım');
+    if (cardRemovedByAdmin(a)) throw new HttpError(403, 'bu kart şikayet üzerine yönetici tarafından kaldırıldı, yeni link verilemiyor');
     for (let i = 0; i < 6; i++) {
       const code = randomCode(8);
       try {

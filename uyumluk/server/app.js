@@ -223,7 +223,7 @@ export function createApp(cfg) {
     const q = quizzes.bySlug(ctx.params.slug);
     if (!q || !q.version_id) throw new HttpError(404, 'bu test yok ya da kaldırılmış. (bkz: link yanlış kopyalanmış)');
     const v = quizzes.version(q.version_id);
-    const attempt = ctx.user ? db.get('SELECT id, status, code FROM attempts WHERE quiz_id = ? AND solver_id = ?', q.id, ctx.user.id) : null;
+    const attempt = ctx.user ? db.get('SELECT id, status, code, percent FROM attempts WHERE quiz_id = ? AND solver_id = ?', q.id, ctx.user.id) : null;
     const solves = db.get("SELECT COUNT(*) AS c FROM attempts WHERE quiz_id = ? AND status = 'done' AND percent IS NOT NULL", q.id).c;
     page(ctx, P.quizPage(ctx, { quiz: q, data: v.data, attempt, solves, isOwner: !!ctx.user && ctx.user.id === q.owner_id }));
   });
@@ -233,9 +233,9 @@ export function createApp(cfg) {
     if (!u) return;
     const q = quizzes.bySlug(ctx.params.slug);
     if (!q || !q.version_id) throw new HttpError(404, 'bu test yok');
-    const a = db.get('SELECT id, status, code, version_id FROM attempts WHERE quiz_id = ? AND solver_id = ?', q.id, u.id);
+    const a = db.get('SELECT id, status, code, percent, version_id FROM attempts WHERE quiz_id = ? AND solver_id = ?', q.id, u.id);
     if (!a) return ctx.redirect(`/t/${q.slug}`);
-    if (a.status === 'done') return ctx.redirect(a.code ? `/s/${a.code}` : `/t/${q.slug}`);
+    if (a.status === 'done') return ctx.redirect(a.code ? `/s/${a.code}` : a.percent !== null ? `/sonucum/${a.id}` : `/t/${q.slug}`);
     const v = quizzes.version(a.version_id);
     page(ctx, P.playPage(ctx, { quiz: q, data: v.data, attemptId: a.id }));
   });
@@ -396,7 +396,9 @@ export function createApp(cfg) {
     const q = quizzes.bySlug(String(ctx.body.slug || ''));
     if (!q) throw new HttpError(404, 'bu test yok');
     const a = attempts.start(u, q);
-    ctx.json(200, { id: a.id, status: a.status, url: a.status === 'done' ? (a.code ? `/s/${a.code}` : `/t/${q.slug}`) : `/t/${q.slug}/coz` });
+    // finished without a public card: a revoked card still has its result (/sonucum), a deleted account's has none
+    const kept = a.percent !== null && a.percent !== undefined;
+    ctx.json(200, { id: a.id, status: a.status, url: a.status === 'done' ? (a.code ? `/s/${a.code}` : kept ? `/sonucum/${a.id}` : `/t/${q.slug}`) : `/t/${q.slug}/coz` });
   });
 
   router.get('/api/attempts/:id', (ctx) => {
@@ -466,7 +468,7 @@ export function createApp(cfg) {
     if (a.status !== 'done' || a.percent === null) throw new HttpError(404, 'çözüm bulunamadı');
     if (a.code) return ctx.redirect(`/s/${a.code}`);
     const q = db.get('SELECT title, slug FROM quizzes WHERE id = ?', a.quiz_id);
-    page(ctx, P.revokedCardPage(ctx, { a, quiz: q }));
+    page(ctx, P.revokedCardPage(ctx, { a, quiz: q, removedByAdmin: attempts.cardRemovedByAdmin(a) }));
   });
 
   router.post('/api/attempts/:id/card', (ctx) => {

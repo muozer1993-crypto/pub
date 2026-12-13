@@ -132,7 +132,10 @@ export function makeModeration({ cfg, db, auth, quizzes, attempts }) {
         if (kind === 'quiz') {
           db.run("UPDATE quizzes SET status = 'deleted', listed = 0 WHERE slug = ?", target);
         } else if (kind === 'result') {
+          const a = db.get('SELECT id, try_num FROM attempts WHERE code = ?', target);
           db.run('UPDATE attempts SET code = NULL WHERE code = ?', target);
+          // remembered so the solver cannot simply issue a fresh link for the same result
+          if (a) audit(admin.id, 'card_removed', `${a.id}:${a.try_num}`);
         } else {
           const u = auth.userByNick(target);
           if (u) {
