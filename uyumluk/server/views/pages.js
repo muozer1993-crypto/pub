@@ -247,9 +247,14 @@ export function quizPage(ctx, { quiz, data, attempt, solves, isOwner }) {
   } else if (attempt && attempt.status === 'done' && attempt.code) {
     cta = html`<div class="note">bu testi çözdün. tek hak vardı, kullandın 🙂</div><a class="btn btn-lg" href="/s/${attempt.code}">sonucumu gör</a>`;
   } else if (attempt && attempt.status === 'done') {
-    cta = html`<div class="note">bu testi bu nickle daha önce çözmüşsün (sonuç hesap silinirken silindi). tek hak kuralı yüzünden tekrar çözülemiyor.</div>`;
+    cta = html`<div class="note">bu testi bu nickle daha önce çözmüşsün (sonuç kartı artık yok: hesap silinmiş ya da kart kaldırılmış). tek hak kuralı yüzünden tekrar çözülemiyor.</div>`;
   } else if (attempt) {
-    cta = html`<a class="btn btn-lg" href="/t/${quiz.slug}/coz">kaldığın yerden devam et</a>`;
+    const retry = cfg.moderation ? cfg.moderation.retryOf(attempt.id) : null;
+    cta = retry
+      ? html`<div class="note">${quiz.owner_nick ? `@${quiz.owner_nick}` : 'test sahibi'} sana bir hak daha verdi. baştan çözüyorsun, eski sonucun arşive kalktı.</div><a class="btn btn-lg" href="/t/${quiz.slug}/coz">${retry.fresh ? 'baştan başla' : 'kaldığın yerden devam et'}</a>`
+      : html`<a class="btn btn-lg" href="/t/${quiz.slug}/coz">kaldığın yerden devam et</a>`;
+  } else if (u && cfg.moderation && cfg.moderation.isBlocked(quiz.owner_id, u.id)) {
+    cta = html`<div class="note">test sahibi seni bu testten uzak tutmak istemiş. sözlük geniş.</div>`;
   } else if (quiz.status !== 'open') {
     cta = html`<div class="note">bu test şu an yeni çözüm kabul etmiyor.</div>`;
   } else if (!u) {
@@ -280,6 +285,7 @@ export function quizPage(ctx, { quiz, data, attempt, solves, isOwner }) {
     </ul>
   </div>
   <div class="cta">${cta}</div>
+  ${u && !isOwner ? html`<p class="report-row"><button class="link-btn report-link" data-report-kind="quiz" data-report-target="${quiz.slug}">🚩 şikayet et</button></p>` : ''}
 </article>`;
   return layout(ctx, { title: data.title, ogTitle: `${data.title} · uyum testi`, description: `@${quiz.owner_nick} ile ne kadar uyumlusun? ${data.questions.length} soruluk uyum testi.`, body, script: 'quiz' });
 }
@@ -396,6 +402,10 @@ export function resultPage(ctx, { a, rank, viewer, settings, mutual, v, backUrl 
 
 export function quizResultsPage(ctx, { quiz, rows, stats, perQuestion, active }) {
   const cfg = ctx.cfg;
+  const mod = cfg.moderation;
+  const blocks = mod && ctx.user ? mod.listBlocks(ctx.user.id) : [];
+  const tries = mod ? mod.tryNums(quiz.id) : new Map();
+  const blockedKeys = mod && ctx.user ? mod.blockedUserIds(ctx.user.id) : new Set();
   const body = html`
 <section class="panel-head">
   <div><p class="kicker"><a href="/panel">← panel</a></p><h1>${quiz.title || '(başlıksız)'}</h1><p class="muted">${statusChip(quiz)} · <a href="/t/${quiz.slug}">${cfg.publicUrl.replace(/^https?:\/\//, '')}/t/${quiz.slug}</a></p></div>
@@ -417,16 +427,21 @@ ${stats.count ? html`<section class="card"><h2>dağılım</h2>${histogram(stats.
     ${rows.map(
       (r, i) => html`<tr class="${r.hidden ? 'row-hidden' : ''}">
       <td>${i + 1}</td>
-      <td>${nickTag(cfg, r.solver_nick)} ${r.blur_total ? html`<span class="chip chip-warn" title="süreli sorularda sekme değiştirme sayısı">👀 ${r.blur_total}</span>` : ''} ${r.deal ? html`<span class="chip" title="kırmızı çizgi">⛔ ${r.deal}</span>` : ''} ${r.gold ? html`<span class="chip" title="altın cevap">🌟 ${r.gold}</span>` : ''}</td>
+      <td>${nickTag(cfg, r.solver_nick)} ${r.blur_total ? html`<span class="chip chip-blur" title="süreli sorularda sekmeden çıkma sayısı. kanıt değildir: bildirim, arama da sayılır">👀 ${r.blur_total}</span>` : ''} ${r.deal ? html`<span class="chip" title="kırmızı çizgi">⛔ ${r.deal}</span>` : ''} ${r.gold ? html`<span class="chip" title="altın cevap">🌟 ${r.gold}</span>` : ''}</td>
       <td><strong>${pct(r.percent)}</strong> <span class="hide-sm">${bandTag(r.percent)}</span></td>
       <td class="hide-sm">${r.mutual ? html`${pct(r.mutual.percent)}${r.mutual.percent >= 70 ? ' 💘' : ''}` : html`<span class="muted">–</span>`}</td>
       <td class="hide-sm muted small">${fmtDateTime(r.finished_at)}${r.version_num > 1 ? html` · v${r.version_num}` : ''}</td>
-      <td class="nowrap"><a class="btn btn-sm btn-ghost" href="/panel/sonuc/${r.id}">detay</a> <button class="btn btn-sm btn-ghost" data-hide="${r.id}" data-hidden="${r.hidden ? 1 : 0}">${r.hidden ? 'göster' : 'gizle'}</button></td>
+      <td class="nowrap"><a class="btn btn-sm btn-ghost" href="/panel/sonuc/${r.id}">detay</a> <button class="btn btn-sm btn-ghost" data-hide="${r.id}" data-hidden="${r.hidden ? 1 : 0}">${r.hidden ? 'göster' : 'gizle'}</button>${
+        (tries.get(r.id) || 1) < 3 && !r.scrubbed && !blockedKeys.has(r.solver_id)
+          ? html` <button class="btn btn-sm btn-ghost" data-retry="${r.id}" data-nick="${r.solver_nick || ''}" title="çözümü arşivlenir, baştan çözer">bir hak daha ver</button>`
+          : ''
+      }${blockedKeys.has(r.solver_id) ? html` <span class="chip">engelli</span>` : html` <button class="btn btn-sm btn-ghost" data-block="${r.id}" data-nick="${r.solver_nick || ''}">engelle</button>`}</td>
     </tr>`,
     )}</tbody></table>`
       : html`<div class="empty"><p>henüz çözen yok.</p></div>`
   }
 </section>
+${blocksSection(blocks)}
 ${
   perQuestion
     ? html`<section class="card">
@@ -525,7 +540,8 @@ ${
 export function profilePage(ctx, { nick, quizzes, verified }) {
   const cfg = ctx.cfg;
   const body = html`
-<section class="panel-head"><div><h1>@${nick} ${verified ? html`<span class="ok" title="doğrulanmış ekşi nicki">✓</span>` : ''}</h1><p class="muted">${eksiLink(cfg, nick)}</p></div></section>
+<section class="panel-head"><div><h1>@${nick} ${verified ? html`<span class="ok" title="doğrulanmış ekşi nicki">✓</span>` : ''}</h1><p class="muted">${eksiLink(cfg, nick)}</p></div>
+  ${ctx.user && ctx.user.nick !== nick ? html`<div class="cta-row"><button class="link-btn report-link" data-report-kind="user" data-report-target="${nick}">🚩 şikayet et</button></div>` : ''}</section>
 <section class="card">
   <h2>herkese açık testleri</h2>
   ${
@@ -649,6 +665,7 @@ export function adminPage(ctx, { queued, users, quizzes, stats }) {
   const cfg = ctx.cfg;
   const body = html`
 <section class="panel-head"><div><h1>admin</h1><p class="muted">doğrulama modu: <strong>${cfg.verify}</strong> · ${stats.users} kullanıcı · ${stats.quizzes} test · ${stats.solves} çözüm</p></div></section>
+${reportsSection(cfg.moderation ? cfg.moderation.openGroups(30) : [], true)}
 <section class="card">
   <h2>onay bekleyen doğrulamalar</h2>
   ${
@@ -766,6 +783,54 @@ function ownAnswers(a, v) {
 
 
 // @@slot:moderation
+const REPORT_KIND_LABEL = { quiz: 'test', result: 'sonuç kartı', user: 'kullanıcı' };
+const REPORT_QUIZ_STATUS = { open: 'yayında', closed: 'kapalı', deleted: 'silinmiş', draft: 'taslak' };
+
+function reportsSection(groups, short = false) {
+  return html`<section class="card reports">
+  <h2>açık şikayetler ${groups.length ? html`<span class="chip chip-warn">${groups.length}</span>` : ''}</h2>
+  ${
+    groups.length
+      ? html`<ul class="report-list">${groups.map(
+          (g) => html`<li class="report-item">
+      <div class="report-head">
+        <span class="chip">${REPORT_KIND_LABEL[g.kind] || g.kind}</span>
+        ${g.info ? html`<a href="${g.info.href}">${g.info.title}</a>` : html`<span class="muted">${g.target} (artık yok)</span>`}
+        ${g.info && g.info.owner ? html`<span class="muted small">@${g.info.owner}</span>` : ''}
+        ${g.info && g.info.status ? html`<span class="muted small">${REPORT_QUIZ_STATUS[g.info.status] || g.info.status}${g.info.listed ? ' · keşfette' : ''}</span>` : ''}
+        ${g.info && g.info.banned ? html`<span class="chip">engelli</span>` : ''}
+        <strong class="report-count">${g.count} şikayet</strong>
+      </div>
+      <p class="small">${Object.entries(g.reasons).map(([k, n], i) => html`${i ? ' · ' : ''}${k}${n > 1 ? ` ×${n}` : ''}`)}</p>
+      ${g.notes.length ? html`<ul class="report-notes">${g.notes.slice(0, short ? 3 : 50).map((n) => html`<li><span class="muted small">@${n.nick || '?'}:</span> ${n.note}</li>`)}</ul>` : ''}
+      <div class="cta-row"><button class="btn btn-sm btn-danger" data-resolve="remove" data-kind="${g.kind}" data-target="${g.target}">kaldır</button> <button class="btn btn-sm btn-ghost" data-resolve="dismiss" data-kind="${g.kind}" data-target="${g.target}">reddet</button></div>
+    </li>`,
+        )}</ul>${short ? html`<p class="small"><a href="/admin/sikayetler">hepsi →</a></p>` : ''}`
+      : html`<div class="empty"><p>açık şikayet yok. sözlük bugün sakin.</p></div>`
+  }
+</section>`;
+}
+
+export function reportsPage(ctx, { groups }) {
+  const body = html`
+<section class="panel-head"><div><p class="kicker"><a href="/admin">← admin</a></p><h1>şikayetler</h1><p class="muted">aynı şeye gelen şikayetler tek satırda. "kaldır" testi siler, sonuç kartını iptal eder ya da kullanıcıyı engeller.</p></div></section>
+${reportsSection(groups)}`;
+  return layout(ctx, { title: 'şikayetler', body, script: 'admin', noindex: true, wide: true });
+}
+
+function blocksSection(blocks) {
+  return html`<section class="card blocks">
+  <h2>engellediklerin</h2>
+  <p class="muted small">bu nickler hiçbir testini çözemez, eski sonuçları gizlenir.</p>
+  ${
+    blocks.length
+      ? html`<ul class="alist">${blocks.map(
+          (b) => html`<li class="arow"><span>${b.nick ? `@${b.nick}` : html`<span class="muted">silinmiş hesap</span>`}</span><span class="muted small">${fmtDateTime(b.at)}</span><button class="btn btn-sm btn-ghost" data-unblock="${b.id}">kaldır</button></li>`,
+        )}</ul>`
+      : html`<div class="empty"><p>kimseyi engellemedin. (bkz: hoşgörü)</p></div>`
+  }
+</section>`;
+}
 
 
 // @@slot:player

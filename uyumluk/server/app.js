@@ -11,6 +11,7 @@ import { makeAuth } from './services/auth.js';
 import { makeVerify, VERIFY_COOKIE } from './services/verify.js';
 import { makeQuizzes } from './services/quizzes.js';
 import { makeAttempts } from './services/attempts.js';
+import { makeModeration } from './services/moderation.js';
 import { setAssetVersion, layout } from './views/layout.js';
 import * as P from './views/pages.js';
 import { html } from './views/html.js';
@@ -477,6 +478,44 @@ export function createApp(cfg) {
 
 
   // @@slot:moderation
+  const moderation = makeModeration({ cfg, db, auth, quizzes, attempts });
+  // views reach moderation data (open reports, block list) through ctx.cfg
+  cfg.moderation = moderation;
+
+  router.post('/api/reports', (ctx) => {
+    const u = requireUser(ctx);
+    limit(ctx, 'report', 30, 60 * 60e3, u.id);
+    const r = moderation.report(u, { kind: ctx.body.kind, target: ctx.body.target, reason: ctx.body.reason, note: ctx.body.note });
+    ctx.json(200, { ok: r.ok });
+  });
+
+  router.get('/admin/sikayetler', (ctx) => {
+    requireAdmin(ctx);
+    page(ctx, P.reportsPage(ctx, { groups: moderation.openGroups() }));
+  });
+
+  router.post('/api/admin/reports/resolve', (ctx) => {
+    const admin = requireAdmin(ctx);
+    const r = moderation.resolve(admin, { kind: ctx.body.kind, target: ctx.body.target, action: ctx.body.action });
+    ctx.json(200, r);
+  });
+
+  router.post('/api/blocks', (ctx) => {
+    const u = requireUser(ctx);
+    limit(ctx, 'block', 60, 60 * 60e3, u.id);
+    ctx.json(200, moderation.block(u, ctx.body.attemptId));
+  });
+
+  router.post('/api/blocks/remove', (ctx) => {
+    const u = requireUser(ctx);
+    ctx.json(200, moderation.unblock(u, ctx.body.id));
+  });
+
+  router.post('/api/attempts/:id/retry', (ctx) => {
+    const u = requireUser(ctx);
+    limit(ctx, 'retry', 30, 60 * 60e3, u.id);
+    ctx.json(200, attempts.grantRetry(ctx.params.id, u));
+  });
 
 
   // @@slot:player
