@@ -657,6 +657,17 @@ export function errorPage(ctx, status, message) {
 // feature slots: each workstream adds new page functions directly below its own marker
 
 // @@slot:result
+/** The solver's own page for a result whose public card was taken down. */
+export function revokedCardPage(ctx, { a, quiz }) {
+  const body = html`
+<section class="card revoked-card">
+  <h1>kartın kaldırıldı</h1>
+  <p>“${(quiz && quiz.title) || 'silinmiş test'}” sonucunun herkese açık linki artık açılmıyor. sonuç silinmedi, sadece kart ortada yok. ${bkz('görünmezlik pelerini')}</p>
+  <div class="cta-row"><button class="btn" id="card-new">yeni kart linki</button><a class="btn btn-ghost" href="/panel">panele dön</a></div>
+</section>`;
+  return layout(ctx, { title: 'kart kaldırıldı', body, script: 'result', noindex: true, data: { attemptId: a.id } });
+}
+
 /** Frozen rank (from finish) if it may be shown: enough solvers and in the top half only. */
 function shownRank(rank, settings) {
   if (!settings || !settings.showRank || !rank) return null;

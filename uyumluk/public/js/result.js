@@ -197,11 +197,11 @@ if (dl) {
 // share texts: three ekşi-friendly variants. plain nicks (ekşi doesn't link "@nick").
 
 function bandWords(p) {
-  if (p >= 90) return { entry: 'bu kadarını ben de beklemiyordum', spoiler: 'ekran görüntüsü aldım, çerçeveletiyorum', mesaj: 'sonuç fena çıkmadı, şimdi sıra sende' };
-  if (p >= 70) return { entry: 'fena değilmişiz', spoiler: 'umduğumdan iyi çıktı', mesaj: 'sonuç umut verici, bir de sen benimkini çöz' };
-  if (p >= 50) return { entry: 'yazı tura kıvamında bir sonuç', spoiler: 'ne iyi ne kötü, tam ortası', mesaj: 'yarı yarıya çıktı, belki tersi daha iyidir' };
-  if (p >= 30) return { entry: 'olmayınca olmuyormuş', spoiler: 'hiç sormayın', mesaj: 'pek tutmadı ama rövanş hakkı senin' };
-  return { entry: 'aynı başlıkta durmamamız gerekiyormuş', spoiler: 'beklenen son', mesaj: 'felaket çıktı, bari sen de benimkini çöz de ödeşelim' };
+  if (p >= 90) return { entry: 'bu kadarını ben de beklemiyordum', spoiler: 'ekran görüntüsü aldım, çerçeveletiyorum', mesaj: 'bu kadar tutması normal değil', back: 'bir de sen benimkini çöz, bakalım tersten de tutuyor mu' };
+  if (p >= 70) return { entry: 'fena değilmişiz', spoiler: 'umduğumdan iyi çıktı', mesaj: 'umut verici', back: 'bir de sen benim testimi çözer misin?' };
+  if (p >= 50) return { entry: 'yazı tura kıvamında bir sonuç', spoiler: 'ne iyi ne kötü, tam ortası', mesaj: 'tam yarı yarıya', back: 'belki tersten daha iyi çıkar, benim testimi de çöz' };
+  if (p >= 30) return { entry: 'olmayınca olmuyormuş', spoiler: 'hiç sormayın', mesaj: 'pek tutmadı', back: 'rövanş hakkı senin, benim testimi de çöz' };
+  return { entry: 'aynı başlıkta durmamamız gerekiyormuş', spoiler: 'beklenen son', mesaj: 'felaket çıktı', back: 'bari sen de benimkini çöz de ödeşelim' };
 }
 
 function shareText(kind, line) {
@@ -213,8 +213,8 @@ function shareText(kind, line) {
     return `${head}\n--- \`spoiler\` ---\n${score}\n${line || w.spoiler}\n--- \`spoiler\` ---\n${d.url}`;
   }
   if (kind === 'mesaj') {
-    if (d.viewer === 'owner') return `selam ${other}, testimi çözmüşsün: ${score}. ${w.mesaj}.\n${d.url}`;
-    return `selam ${other}, testini çözdüm: ${score}. ${w.mesaj}, benim testimi de çözer misin?\n${d.url}`;
+    if (d.viewer === 'owner') return `selam ${other}, testimi çözmüşsün: ${score}. ${w.mesaj}. senin de testin varsa linkini at, ben de çözeyim.\n${d.url}`;
+    return `selam ${other}, testini çözdüm: ${score}. ${w.mesaj}. ${w.back} (bkz: karşılıklı uyum)\n${d.url}`;
   }
   const who = d.viewer === 'owner' ? `${other} testimi çözdü` : `${other} testinden`;
   return `${line || w.entry}\n${who}: ${score}\n${d.url}`;
@@ -240,14 +240,17 @@ if (entry) {
         h(
           'button',
           {
-            class: `btn btn-sm ${k === kind ? '' : 'btn-ghost'}`,
+            class: `btn btn-sm btn-ghost share-tab${k === kind ? ' is-on' : ''}`,
             type: 'button',
             role: 'tab',
+            'aria-selected': k === kind ? 'true' : 'false',
             'data-kind': k,
-            onclick: (e) => {
+            onclick: () => {
               kind = k;
-              for (const b of tabs.querySelectorAll('button')) b.className = `btn btn-sm ${b.dataset.kind === kind ? '' : 'btn-ghost'}`;
-              e.currentTarget.blur();
+              for (const b of tabs.querySelectorAll('button')) {
+                b.classList.toggle('is-on', b.dataset.kind === kind);
+                b.setAttribute('aria-selected', b.dataset.kind === kind ? 'true' : 'false');
+              }
               refresh();
             },
           },
@@ -296,6 +299,7 @@ if (revokeBtn && d.attemptId) {
         if (rc) rc.classList.add('rcard-revoked');
         revokeBtn.disabled = true;
         toast('kart kaldırıldı. istersen yeni link alabilirsin.', 'ok');
+        setTimeout(() => location.assign(`/sonucum/${d.attemptId}`), 700);
       } catch (e) {
         toast(e.message || 'olmadı', 'error');
       }

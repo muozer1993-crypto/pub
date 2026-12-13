@@ -455,6 +455,17 @@ export function createApp(cfg) {
   // feature slots: each workstream adds its routes directly below its own marker
 
   // @@slot:result
+  // solver-only way back to a result whose public card was taken down (code = NULL)
+  router.get('/sonucum/:id', (ctx) => {
+    const u = requirePageUser(ctx);
+    if (!u) return;
+    const a = attempts.load(ctx.params.id, u);
+    if (a.status !== 'done' || a.percent === null) throw new HttpError(404, 'çözüm bulunamadı');
+    if (a.code) return ctx.redirect(`/s/${a.code}`);
+    const q = db.get('SELECT title, slug FROM quizzes WHERE id = ?', a.quiz_id);
+    page(ctx, P.revokedCardPage(ctx, { a, quiz: q }));
+  });
+
   router.post('/api/attempts/:id/card', (ctx) => {
     const u = requireUser(ctx);
     limit(ctx, 'acard', 20, 60 * 60e3, u.id);

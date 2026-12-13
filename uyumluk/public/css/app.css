@@ -2608,6 +2608,12 @@ textarea::placeholder {
   gap: 6px;
   flex-wrap: wrap;
 }
+.share-tab.is-on,
+.share-tab.is-on:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
 .share-out {
   width: 100%;
   font-family: var(--mono);

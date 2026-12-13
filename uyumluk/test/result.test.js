@@ -158,6 +158,15 @@ test('the solver can revoke the card and get a new link; nobody else can', async
   assert.equal(gone.status, 404);
   assert.match(gone.text, /kartı kaldırmış/);
   assert.equal((await owner.get(`/panel/sonuc/${attemptId}`)).status, 200, 'the owner still has the result by id');
+  // the solver keeps a way back to ask for a new link
+  const back = await c.page(`/sonucum/${attemptId}`);
+  assert.equal(back.status, 200);
+  assert.match(back.text, /kartın kaldırıldı/);
+  assert.match(back.text, /yeni kart linki/);
+  assert.equal(pageData(back.text).attemptId, attemptId);
+  assert.equal((await stranger.get(`/sonucum/${attemptId}`)).status, 404);
+  assert.equal((await owner.get(`/sonucum/${attemptId}`)).status, 404);
+  assert.equal((await t.client().get(`/sonucum/${attemptId}`)).status, 303, 'guests go to login');
 
   assert.equal((await stranger.post(`/api/attempts/${attemptId}/card`, { action: 'new' })).status, 404);
   const nw = await c.post(`/api/attempts/${attemptId}/card`, { action: 'new' });
@@ -167,6 +176,7 @@ test('the solver can revoke the card and get a new link; nobody else can', async
   assert.equal(nw.json.url, `/s/${nw.json.code}`);
   assert.equal((await t.client().get(`/s/${nw.json.code}`)).status, 200);
   assert.equal((await t.client().get(`/s/${code}`)).status, 404, 'the old link stays dead');
+  assert.equal((await c.get(`/sonucum/${attemptId}`)).location, `/s/${nw.json.code}`);
   assert.equal(row(attemptId).percent !== null, true, 'the result itself is untouched');
 });
 
