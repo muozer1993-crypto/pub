@@ -14,7 +14,7 @@ export function layout(ctx, opts) {
   const { cfg } = ctx;
   const user = ctx.user;
   const title = opts.title ? `${opts.title} · ${cfg.appName}` : `${cfg.appName} · ekşi'ciler için uyum testi`;
-  const desc = opts.description || 'kendi uyum testini hazırla, ekşi\'de linkini paylaş. çözen herkes tek hakla çözer, doğru/yanlış görmez, sadece uyumu görür.';
+  const desc = opts.description || 'kendi uyum testini hazırla, ekşi\'de linkini paylaş. çözen herkes tek hakla çözer ve sadece toplam uyumu görür.';
   const ogTitle = opts.ogTitle || opts.title || cfg.appName;
   return html`<!doctype html>
 <html lang="tr">

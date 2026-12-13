@@ -10,7 +10,7 @@ Node.js 22.13 veya üstü gerekir. Bağımlılık yok: `npm install` gerekmez.
 
 ```sh
 npm start          # http://localhost:3000
-npm test           # 69 test: birim + HTTP entegrasyon + sahte ekşi ile doğrulama
+npm test           # birim, HTTP entegrasyon, sahte ekşi ile doğrulama, yönetim komutu
 ```
 
 `NODE_ENV=production` verilmediği sürece site geliştirme modunda açılır (`EKSI_VERIFY=dev`). Bu modda ekşi kontrolü atlanır ve her nick kabul edilir; sayfanın üstünde bunu söyleyen bir uyarı görünür. Bu mod yalnızca yerelde kullanılmalı.
@@ -19,22 +19,35 @@ npm test           # 69 test: birim + HTTP entegrasyon + sahte ekşi ile doğrul
 
 - **Soru tipleri**
   - tek seçim ve çoklu seçim: her seçeneğin gizli bir işareti vardır (⛔ kırmızı çizgi, 🚩 red flag, 😐 nötr, 💚 yeşil, 💖 ideal, 🌟 altın cevap);
-  - sayı/aralık: boy, kilo, uyku saati gibi. İdeal aralığa yakınlıkla puanlanır; kırmızı çizgi ve isteğe bağlı "sert sınır" vardır;
+  - sayı/aralık: boy, kilo, uyku saati gibi. İdeal aralığa yakınlıkla puanlanır; kırmızı çizgi ve isteğe bağlı "sert sınır" vardır. Saat ölçeği gece yarısını geçebilir;
   - sıralama: ideal sıraya uzaklıkla puanlanır;
   - yazılı cevap: meme, trick, zeka, genel kültür ve "nerd tuzağı" soruları. Esnek eşleşme vardır, "lülülülü" gibi tekrarlar ve ufak yazım hataları affedilir. Sayı modu "kırk yedi" gibi yazılı sayıları da anlar.
-- **Gizli önem**: her sorunun önemi 0–5 arası (ağırlıkları 0, 1, 2, 4, 7, 12). Çözen kişi ağırlıkları görmez. Kırmızı çizgiler toplamı çarpanla düşürür (yumuşak/normal/acımasız), altın cevaplar küçük bonus verir.
-- **Doğru/yanlış gösterilmez**: çözen kişi yalnızca toplam uyumu görür. İstenirse belli bir yüzdenin üstüne çıkanlara özel bir kilitli mesaj açılır.
-- **Diğer**: 74 hazır soruluk banka, canlı önizleme, karşılıklı uyum (iki taraf da birbirinin testini çözünce, sadece ikisine görünür), sonuç kartını PNG indirme, keşfet sayfası (isteğe bağlı), admin paneli.
+- **Gizli önem**: her sorunun önemi 0–5 arası (ağırlıkları 0, 1, 2, 4, 7, 12). Çözen kişi ağırlıkları ve işaretleri görmez.
+- **Doğru/yanlış gösterilmez**: çözen kişi yalnızca toplam uyumu görür. İstenirse belli bir yüzdenin üstüne çıkanlara özel bir kilitli mesaj açılır. En az bir kırmızı çizgiye basıldıysa bunu sadece çözen görür, kaç tane ve hangisi olduğu söylenmez.
+- **Sonuç kartı**: PNG indirme; entry, spoiler ve mesaj için hazır paylaşım metinleri (ekşi `@nick`'i link yapmadığı için düz nick yazılır). Sıralama çözüm anında dondurulur; test sahibi açtıysa, en az 5 kişi çözmüşse ve çözen üst yarıdaysa gösterilir. Karşılıklı uyum karta basılmaz, sadece iki tarafa görünür. Çözen kendi verdiği cevapları görebilir, kartın linkini kaldırıp yenisini alabilir (`/sonucum/<id>` her zaman kendisine açıktır).
+- **Test sağlığı**: oluşturucu, alınabilecek en iyi ve en kötü yüzdeyi ve uyarıları canlı gösterir (az soru, çok kırmızı çizgi, hiçbir şey ölçmeyen soru, süreli tercih sorusu, boy/kiloda sert sınır, hassas konu...). Hesap kurtarma sorusuna benzeyen sorular ("ilk evcil hayvanının adı" vb.) ve telefon, e-posta gibi iletişim bilgileri yayınlamayı engeller.
+- **Moderasyon**: şikayet butonu (test, sonuç kartı, kullanıcı); 3 farklı kişi şikayet edince test keşfet'ten kalkar; admin şikayet kuyruğu. Test sahibi bir nick'i engelleyebilir ve bir çözene en fazla iki kez "bir hak daha" verebilir: eski sonuç arşive kalkar, yeni kartta "N. deneme" yazar.
+- **Diğer**: 158 hazır soruluk banka (fizik, yaşam, yemek, ilişki, ekşi, müzik, dizi/film/oyun, meme, zeka, genel kültür), canlı önizleme, keşfet sayfası (isteğe bağlı), admin paneli ve komut satırı yönetim aracı, Docker dosyaları.
+
+## Puanlama
+
+Hesap `shared/scoring.js` dosyasının başında yazılıdır. Kısaca:
+
+- Her soru 0 ile 1 arası puan alır, sonra o sorudaki en iyi sonuca göre ölçeklenir: test sahibi bir soruda en fazla 💚 vermişse 💚 tam puan sayılır, yani her testte %100 mümkündür.
+- Toplam, önem ağırlıklarıyla ağırlıklı ortalamadır. Herkesin aynı sonucu alacağı, hiçbir şey ölçmeyen sorular hesaba girmez.
+- 🌟 altın cevaplar küçük bir bonus ekler (tanesi +7, en fazla +20). Kırmızı çizgi çarpanı (yumuşak ×0,75, normal ×0,5, acımasız ×0,2) bonustan **sonra** uygulanır, yani altın cevap kırmızı çizgiyi silmez.
+- Çoklu seçimde seçilenlerin değerleri toplanır (💖 🌟 +2, 💚 +1, 😐 0, 🚩 -1, ⛔ -3) ve o soruda mümkün olan en iyi ve en kötü seçimlere göre ölçeklenir. Tek bir güvenli şık seçip köşeye çekilmek avantaj sağlamaz.
+- Süresi dolan soru o sorudaki en kötü cevap sayılır; süreyi bilerek doldurup kırmızı çizgiden kaçılamaz.
 
 ## Hile koruması
 
 - Puanlama yalnızca sunucuda yapılır: seçeneklerin işaretleri, kabul edilen cevaplar, ideal aralıklar ve önemler tarayıcıya hiç gönderilmez. Bunu bir test, çözücünün görebildiği her yanıtı tarayarak kontrol eder.
-- Her nick her teste bir kez girebilir: veritabanında `UNIQUE(quiz_id, solver_id)` var. Hesap silinip aynı nickle yeniden açılsa bile ikinci hak yoktur, çünkü nick'in HMAC anahtarı saklanır.
+- Her nick her teste bir kez girebilir: veritabanında `UNIQUE(quiz_id, solver_id)` var. Hesap silinip aynı nickle yeniden açılsa bile ikinci hak yoktur, çünkü nick'in HMAC anahtarı saklanır. Tekrar hakkını sadece test sahibi verebilir ve kartta görünür.
 - Sorular tek tek gelir, cevap verilince kilitlenir. Geri dönülemez, ileri atlanamaz, iki kez cevaplanamaz.
 - Seçeneklerin sırası her çözümde farklı karışır. Sıralama soruları hiçbir zaman ideal sırayla başlamaz.
-- Süreli sorularda saat sunucuda tutulur. Sayfayı yenilemek süreyi sıfırlamaz; süre geçtikten sonra gelen cevap "süre doldu" sayılır.
+- Süreli sorunun içeriği, çözen "hazırım"a basmadan gönderilmez; saat o anda sunucuda başlar. Sayfayı yenilemek süreyi sıfırlamaz; süre geçtikten sonra gelen cevap "süre doldu" sayılır.
 - Yayınlanan test sürümleri değişmez: test sonradan düzenlenirse eski çözümler eski sürümle kalır.
-- Sonuç kartındaki kod `/s/<kod>` adresinde doğrulanır, böylece photoshoplu ekran görüntüsü yakalanır.
+- Sonuç kartındaki kod `/s/<kod>` adresinde doğrulanır, böylece photoshoplu ekran görüntüsü yakalanır. Kaldırılan kartın eski linki açılmaz.
 
 ## Ekşi doğrulaması
 
@@ -120,14 +133,8 @@ Playwright ve Chromium gerekir (uygulamanın bağımlılığı değildir, ayrıc
 
 ## Bilinen eksikler, sonraki adımlar
 
-- **Puanlama ince ayarı**:
-  - altın cevap bonusu şu an kırmızı çizgi çarpanından sonra ekleniyor; önce eklenmeli;
-  - çoklu seçimde az seçen avantajlı;
-  - süreli bir tercih sorusunda süreyi bilerek doldurmak kırmızı çizgiden kaçırıyor.
-- **Gizlilik**:
-  - kırmızı çizgi sayısı ipucu açıksa herkese açık kartta görünüyor;
-  - karşılıklı uyum PNG'ye basılıyor;
-  - hassas sorular (din, siyaset, sağlık) için ayrı rıza ya da pas seçeneği yok.
-- **Moderasyon**: şikayet butonu, test sahibinin bir nick'i engellemesi ve "bir hak daha ver" henüz yok.
-- **Soru bankası**: müzik, dizi/film ve genel kültür kategorileri henüz boş. Bankadaki sorular otomatik kontrolden geçti ama elle tek tek gözden geçirilmedi.
+- **Ekşi doğrulaması gerçek sunucudan denenmedi.** Ekşi'nin sayfa yapısı ya da bot koruması değişirse otomatik kontrol çalışmaz; o zaman `EKSI_VERIFY=manual` ile admin onayına geçilir.
+- **Gizlilik**: hassas sorular (din, siyaset, sağlık) için test sağlığı uyarı veriyor, ama çözen için ayrı bir rıza ya da pas seçeneği yok.
+- **Soru bankası**: şablonlar otomatik kontrolden ve ikinci bir doğrulama turundan geçti, yine de bilgi sorularının cevaplarını yayından önce bir insanın okuması iyi olur.
+- **Docker**: imaj bu ortamda derlenmedi (Docker servisi yoktu), dosyalar sadece okunarak kontrol edildi.
 - **Hukuk**: KVKK aydınlatma metni ve saklama süreleri yazılmadı.
