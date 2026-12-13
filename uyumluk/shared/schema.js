@@ -379,13 +379,22 @@ const LINK_RE = /(instagram\.com|instagr\.am|twitter\.com|(?<![\p{L}\p{N}])x\.co
 const PLATFORM_RE = /(?<![\p{L}\p{N}])(insta|instagram|ig|twitter|snap|snapchat|telegram|tg|tiktok|discord)(?:['’]?\p{L}*)\s*(?:[:=-]\s*@?|@)[\p{L}\p{N}_.]{2,}/iu;
 const AT_HANDLE_RE = /(?<![\p{L}\p{N}_.@])@[\p{L}\p{N}_.]{3,30}/u;
 
+// a phone number starts at a digit group: [0 | 90 | 0090] area code (532, 0532,
+// 212 ...), then groups of 2-7 digits. Number puzzles ("2 3 5 7 11 13") do not match.
 function hasPhone(text) {
   const runs = String(text).match(/\+?\(?\d[\d\s().\/-]{6,30}\d/g) || [];
   for (const run of runs) {
     const groups = run.split(/[^\d]+/).filter(Boolean);
     for (let i = 0; i < groups.length; i++) {
+      let k = i;
       let s = '';
-      for (let j = i; j < groups.length && s.length < 14; j++) {
+      if (/^(0|90|0090)$/.test(groups[k]) && k + 1 < groups.length) s = groups[k++];
+      const area = groups[k];
+      if (!s && PHONE_RE.test(area)) return true; // written in one piece
+      if (!/^0?[2-5]\d\d$/.test(area) || (s && area.length === 4)) continue;
+      s += area;
+      for (let j = k + 1; j < groups.length && s.length < 14; j++) {
+        if (groups[j].length < 2 || groups[j].length > 7) break;
         s += groups[j];
         if (PHONE_RE.test(s)) return true;
       }

@@ -75,7 +75,7 @@ test('contact details block publishing wherever a solver can read them', () => {
   const mails = ['ahmet@gmail.com', 'yaz: ahmet.yilmaz@hotmail.com.tr', 'ahmet (at) gmail (dot) com'];
   const ibans = ['TR12 0006 1005 1978 6457 8413 26', 'tr120006100519786457841326'];
   for (const s of [...phones, ...mails, ...ibans]) assert.equal(contactRisk(s), 'error', s);
-  for (const s of ['1,10 tl', 'saat 23:30', '100 200 300 400', '1990 yılında', 'boyum 180, kilom 75', '40 yaşındayım', 'tr 2', '2024']) assert.equal(contactRisk(s), null, s);
+  for (const s of ['1,10 tl', 'saat 23:30', '100 200 300 400', '1990 yılında', 'boyum 180, kilom 75', '40 yaşındayım', 'tr 2', '2024', 'sıradaki sayı: 2 3 5 7 11 13 17 19 23 29', '23 29 31 37 41 43', '0 1 1 2 3 5 8 13 21 34 55']) assert.equal(contactRisk(s), null, s);
 
   const phone = 'beni ara 0532 123 45 67';
   const where = [
