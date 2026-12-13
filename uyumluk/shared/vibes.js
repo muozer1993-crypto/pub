@@ -62,16 +62,16 @@ export const CATEGORIES = {
 
 /** Fun label for a compatibility percentage. */
 export const BANDS = [
-  { min: 97, label: 'ruh ikizi', emoji: '💞', bkz: 'aynı anda aynı şeyi düşünmek', line: 'olm siz evlenin' },
-  { min: 90, label: 'şükela uyum', emoji: '🔥', bkz: 'nikah şekeri', line: 'bu kadarı tesadüf olamaz' },
-  { min: 80, label: 'baya iyi', emoji: '😍', bkz: 'ilk buluşma', line: 'mesaj kutusu seni bekler' },
-  { min: 70, label: 'olur bu iş', emoji: '😏', bkz: 'mesaj at', line: 'bir kahveyi hak ediyorsunuz' },
-  { min: 60, label: 'bir kahve içilir', emoji: '☕', bkz: 'tanışma kahvesi', line: 'potansiyel var, abartmayalım' },
-  { min: 50, label: 'yarı yarıya', emoji: '🤔', bkz: 'fifty fifty', line: 'yazı tura atın' },
-  { min: 40, label: 'kanka zone', emoji: '🤝', bkz: 'friendzone', line: 'iyi arkadaş olursunuz' },
-  { min: 30, label: 'zorlama', emoji: '😬', bkz: 'zorlama aşk', line: 'olmayınca olmuyor' },
-  { min: 15, label: 'başka kapıya', emoji: '🚪', bkz: 'kısmet değilmiş', line: 'sözlük geniş, aramaya devam' },
-  { min: 0, label: 'uzak dur', emoji: '🚫', bkz: 'kaç', line: 'aynı başlıkta bile durmayın' },
+  { min: 97, label: 'tencere kapak', emoji: '💞', bkz: 'yuvarlanmış kapağını bulmuş', line: 'olm siz evlenin, düğüne bütün başlık gelir' },
+  { min: 90, label: 'kafa dengi', emoji: '🔥', bkz: 'aynı anda aynı şeyi düşünmek', line: 'bu kadarı tesadüf olamaz, biri kopya çekti (çekemez, baktık)' },
+  { min: 80, label: 'şükela uyum', emoji: '😍', bkz: 'şükela', line: 'mesaj kutusu seni bekler, ilk adımı kim atacak' },
+  { min: 70, label: 'bi kahve içilir', emoji: '☕', bkz: 'tanışma kahvesi', line: 'potansiyel var. kahve senden, menemen kavgası sonra' },
+  { min: 60, label: 'kısmetse olur', emoji: '😏', bkz: 'kısmet', line: 'olur mu olur, ama nazar değmesin diye kimseye söylemeyin' },
+  { min: 50, label: 'yazı tura', emoji: '🤔', bkz: 'fifty fifty', line: 'para havada. siz de biraz havadasınız' },
+  { min: 40, label: 'kanka zone', emoji: '🤝', bkz: 'friendzone', line: 'iyi arkadaş olursunuz, maça beraber gidilir' },
+  { min: 30, label: 'elma ile armut', emoji: '🍐', bkz: 'elma ile armutu toplamak', line: 'ikiniz de güzel meyvesiniz ama aynı kasada durmuyorsunuz' },
+  { min: 15, label: 'zorlama aşk', emoji: '😬', bkz: 'zorlama aşk', line: 'olmayınca olmuyor, zorlarsan kapı menteşesinden çıkar' },
+  { min: 0, label: 'kedi köpek', emoji: '🐾', bkz: 'kedi köpek gibi', line: 'sözlük geniş, herkesin bir kapağı var. bu o kapak değil' },
 ];
 
 export function band(percent) {
