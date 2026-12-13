@@ -160,12 +160,12 @@ test('the owner blocks a nick: no new starts on any of their quizzes, results hi
   assert.equal(s.json.error, 'test sahibi seni bu testten uzak tutmak istemiş. sözlük geniş.');
 
   const after1 = await owner.page(`/panel/test/${qa.id}/sonuclar`);
-  const key = /data-unblock="([^"]+)"/.exec(after1.text)[1];
+  const key = Number(/data-unblock="(\d+)"/.exec(after1.text)[1]);
   assert.match(after1.text, new RegExp(`@modengel${n - 1}`));
-  assert.equal((await stranger.post('/api/blocks/remove', { key })).status, 404, 'only the owner can unblock');
-  const u = await owner.post('/api/blocks/remove', { key });
+  assert.equal((await stranger.post('/api/blocks/remove', { id: key })).status, 404, 'only the owner can unblock');
+  const u = await owner.post('/api/blocks/remove', { id: key });
   assert.equal(u.status, 200, u.text);
-  assert.equal((await owner.post('/api/blocks/remove', { key })).status, 404);
+  assert.equal((await owner.post('/api/blocks/remove', { id: key })).status, 404);
   const s2 = await solver.post('/api/attempts', { slug: qb.slug });
   assert.equal(s2.status, 200, s2.text);
 });

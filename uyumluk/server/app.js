@@ -487,7 +487,7 @@ export function createApp(cfg) {
 
   router.post('/api/blocks/remove', (ctx) => {
     const u = requireUser(ctx);
-    ctx.json(200, moderation.unblock(u, ctx.body.key));
+    ctx.json(200, moderation.unblock(u, ctx.body.id));
   });
 
   router.post('/api/attempts/:id/retry', (ctx) => {

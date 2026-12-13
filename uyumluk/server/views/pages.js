@@ -655,6 +655,7 @@ export function errorPage(ctx, status, message) {
 
 // @@slot:moderation
 const REPORT_KIND_LABEL = { quiz: 'test', result: 'sonuç kartı', user: 'kullanıcı' };
+const REPORT_QUIZ_STATUS = { open: 'yayında', closed: 'kapalı', deleted: 'silinmiş', draft: 'taslak' };
 
 function reportsSection(groups, short = false) {
   return html`<section class="card reports">
@@ -667,7 +668,7 @@ function reportsSection(groups, short = false) {
         <span class="chip">${REPORT_KIND_LABEL[g.kind] || g.kind}</span>
         ${g.info ? html`<a href="${g.info.href}">${g.info.title}</a>` : html`<span class="muted">${g.target} (artık yok)</span>`}
         ${g.info && g.info.owner ? html`<span class="muted small">@${g.info.owner}</span>` : ''}
-        ${g.info && g.info.status ? html`<span class="muted small">${g.info.status}${g.info.listed ? ' · keşfette' : ''}</span>` : ''}
+        ${g.info && g.info.status ? html`<span class="muted small">${REPORT_QUIZ_STATUS[g.info.status] || g.info.status}${g.info.listed ? ' · keşfette' : ''}</span>` : ''}
         ${g.info && g.info.banned ? html`<span class="chip">engelli</span>` : ''}
         <strong class="report-count">${g.count} şikayet</strong>
       </div>
@@ -695,7 +696,7 @@ function blocksSection(blocks) {
   ${
     blocks.length
       ? html`<ul class="alist">${blocks.map(
-          (b) => html`<li class="arow"><span>${b.nick ? `@${b.nick}` : html`<span class="muted">silinmiş hesap</span>`}</span><span class="muted small">${fmtDateTime(b.at)}</span><button class="btn btn-sm btn-ghost" data-unblock="${b.key}">kaldır</button></li>`,
+          (b) => html`<li class="arow"><span>${b.nick ? `@${b.nick}` : html`<span class="muted">silinmiş hesap</span>`}</span><span class="muted small">${fmtDateTime(b.at)}</span><button class="btn btn-sm btn-ghost" data-unblock="${b.id}">kaldır</button></li>`,
         )}</ul>`
       : html`<div class="empty"><p>kimseyi engellemedin. (bkz: hoşgörü)</p></div>`
   }

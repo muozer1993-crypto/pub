@@ -45,7 +45,7 @@ act('[data-block]', async (b) => {
 });
 
 act('[data-unblock]', async (b) => {
-  await api('POST', '/api/blocks/remove', { key: b.dataset.unblock });
+  await api('POST', '/api/blocks/remove', { id: Number(b.dataset.unblock) });
   return 'engel kaldırıldı';
 });
 

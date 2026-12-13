@@ -189,16 +189,15 @@ export function makeModeration({ cfg, db, auth, quizzes, attempts }) {
     });
   }
 
-  function unblock(owner, key) {
-    if (typeof key !== 'string' || !key) throw new HttpError(400, 'kim?');
-    const r = db.run('DELETE FROM quiz_blocks WHERE owner_id = ? AND nick_key = ?', owner.id, key);
+  function unblock(owner, id) {
+    const r = db.run('DELETE FROM quiz_blocks WHERE owner_id = ? AND rowid = ?', owner.id, Number(id) || 0);
     if (!r.changes) throw new HttpError(404, 'bu nick zaten engelli değil');
-    audit(owner.id, 'unblock', key.slice(0, 12));
+    audit(owner.id, 'unblock', Number(id));
     return { ok: true };
   }
 
   function listBlocks(ownerId) {
-    return db.all('SELECT b.nick_key AS key, COALESCE(u.nick, b.nick) AS nick, b.at FROM quiz_blocks b LEFT JOIN users u ON u.nick_key = b.nick_key WHERE b.owner_id = ? ORDER BY b.at DESC', ownerId);
+    return db.all('SELECT b.rowid AS id, COALESCE(u.nick, b.nick) AS nick, b.at FROM quiz_blocks b LEFT JOIN users u ON u.nick_key = b.nick_key WHERE b.owner_id = ? ORDER BY b.at DESC', ownerId);
   }
 
   /** user ids of the nicks this owner blocked (accounts that still exist) */
