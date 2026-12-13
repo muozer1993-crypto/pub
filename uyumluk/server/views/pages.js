@@ -684,7 +684,7 @@ ${reportsSection(cfg.moderation ? cfg.moderation.openGroups(30) : [], true)}
       ? html`<table class="table"><thead><tr><th>nick</th><th>amaç</th><th>son kontrol</th><th>kod</th><th>yöntem</th><th>kanıt</th><th></th></tr></thead><tbody>${queued.map(
           (v) => html`<tr><td>@${v.nick}</td><td>${v.purpose === 'reset' ? 'şifre sıfırlama' : 'kayıt'}</td><td class="muted small">${queueReasonLabel(v.lastReason)}</td><td><code>${v.code}</code></td><td>${v.method}</td>
           <td><a class="ext" href="${v.method === 'entry' ? safeEvidence(cfg, v.evidence) : eksiProfileUrl(cfg, v.nick)}" target="_blank" rel="noopener noreferrer nofollow">kontrol et ↗</a></td>
-          <td class="nowrap"><button class="btn btn-sm" data-approve="${v.id}">onayla</button> <button class="btn btn-sm btn-ghost" data-reject="${v.id}">reddet</button></td></tr>`,
+          <td class="nowrap"><button class="btn btn-sm" data-approve="${v.id}" data-nick="${v.nick}" title="kanıttaki yazar @${v.nick} ise onayla">onayla</button> <button class="btn btn-sm btn-ghost" data-reject="${v.id}">reddet</button></td></tr>`,
         )}</tbody></table>`
       : html`<div class="empty"><p>bekleyen yok.</p></div>`
   }
