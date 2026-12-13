@@ -27,7 +27,7 @@ test('rank score: same order 1, reversed 0', () => {
   assert.ok(mid > 0.5 && mid < 1);
 });
 
-test('multi: red flags weigh double, red lines triple, none -> noneVibe', () => {
+test('multi: normalised pick-set utility, red lines are dealbreakers, none -> noneVibe', () => {
   const q = {
     id: 'q_multi001',
     type: 'multi',
@@ -39,13 +39,13 @@ test('multi: red flags weigh double, red lines triple, none -> noneVibe', () => 
     ],
     noneVibe: -1,
   };
+  // utilities 2, -1, -3, 0 -> Smax = 2 ({good}), Smin = -4 ({red, deal})
   near(scoreAnswer(q, { v: ['o_good0001'] }).score, 1);
-  // (1*1 + 0.15*2) / 3
-  near(scoreAnswer(q, { v: ['o_good0001', 'o_red00001'] }).score, (1 + 0.3) / 3);
+  near(scoreAnswer(q, { v: ['o_good0001', 'o_red00001'] }).score, (1 + 4) / 6);
   const d = scoreAnswer(q, { v: ['o_good0001', 'o_deal0001'] });
-  near(d.score, 1 / 4);
+  near(d.score, (-1 + 4) / 6);
   assert.equal(d.deal, true);
-  near(scoreAnswer(q, { v: [] }).score, vibeScore(-1));
+  near(scoreAnswer(q, { v: [] }).score, vibeScore(-1) / 1); // best outcome is 1, no stretching
 });
 
 test('quiz score: weights, dealbreaker multiplier, gold bonus with cap, fun questions ignored', () => {
@@ -60,20 +60,23 @@ test('quiz score: weights, dealbreaker multiplier, gold bonus with cap, fun ques
     ],
   });
   const perfect = scoreQuiz(quiz, { q_a0000001: { v: 'o_a0000001' }, q_b0000001: { v: 'o_b0000002' }, q_c0000001: { v: 'o_c0000002' }, q_d0000001: { v: 'lulululu' } });
-  // raw = (12*1 + 1*0.85 + 2*1) / 15
-  near(perfect.raw, (12 + 0.85 + 2) / 15);
+  // q_b's best option is 💚: top normalisation makes it a full point
+  near(perfect.raw, 1);
   assert.equal(perfect.gold, 1);
-  assert.equal(perfect.percent, Math.round(Math.min(1, perfect.raw + 0.07) * 100));
+  assert.equal(perfect.percent, 100);
 
   const deal = scoreQuiz(quiz, { q_a0000001: { v: 'o_a0000002' }, q_b0000001: { v: 'o_b0000002' }, q_c0000001: { v: 'o_c0000001' }, q_d0000001: { v: 'bilmem' } });
   assert.equal(deal.deal, 1, 'red line on a fun question (importance 0) does not count');
-  near(deal.raw, (0 + 0.85 + 2 * 0.5) / 15);
-  assert.equal(deal.percent, Math.round(deal.raw * 0.5 * 100));
+  near(deal.raw, (0 + 1 + 2 * 0.5) / 15);
+  assert.equal(deal.percent, Math.round(Math.min(1, deal.raw) * 0.5 * 100));
 });
 
-test('timeouts: preference questions get a small score, text questions count as wrong', () => {
-  const single = { id: 'q_s0000001', type: 'single', importance: 3, options: [{ id: 'o_s1', vibe: 2 }] };
-  near(scoreAnswer(single, { to: 1 }).score, 0.25);
+test('timeouts: preference questions score their worst outcome, text questions count as wrong', () => {
+  const single = { id: 'q_s0000001', type: 'single', importance: 3, options: [{ id: 'o_s1', vibe: 2 }, { id: 'o_s2', vibe: -1 }] };
+  const r = scoreAnswer(single, { to: 1 });
+  near(r.score, vibeScore(-1) / 1);
+  assert.equal(r.deal, false);
+  assert.equal(r.timeout, true);
   const text = { id: 'q_t0000001', type: 'text', importance: 3, match: 'fuzzy', answers: ['x'], vibeRight: 2, vibeWrong: -1 };
   near(scoreAnswer(text, { to: 1 }).score, vibeScore(-1));
 });
