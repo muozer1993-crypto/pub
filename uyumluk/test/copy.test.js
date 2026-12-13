@@ -176,6 +176,10 @@ test('bands: same thresholds and api, fresh lowercase copy with a (bkz: ...)', (
     for (const k of ['label', 'emoji', 'bkz', 'line']) assert.ok(typeof b[k] === 'string' && b[k].trim(), `${b.min}.${k}`);
     for (const k of ['label', 'bkz', 'line']) assert.equal(b[k], b[k].toLocaleLowerCase('tr'), `${b.min}.${k} is lowercase`);
     assert.doesNotMatch(`${b.label} ${b.line}`, /doğru|yanlış/, 'no right/wrong talk');
+    // the share PNG draws these on one line without wrapping: keep them short
+    assert.ok(b.line.length <= 40, `${b.min}.line fits the card`);
+    assert.ok(b.bkz.length <= 32, `${b.min}.bkz fits the card`);
+    assert.ok(b.label.length <= 18, `${b.min}.label fits the card`);
   }
   assert.equal(new Set(BANDS.map((b) => b.label)).size, BANDS.length, 'labels are unique');
   assert.equal(band(100), BANDS[0]);
