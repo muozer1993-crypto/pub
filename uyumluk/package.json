@@ -1,0 +1,16 @@
+{
+  "name": "uyumluk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ekşi sözlük kullanıcıları için hile yapılamayan uyum testi: gizli puanlama, tek hak, doğrulanabilir sonuç kartı",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch-path=server --watch-path=shared server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"test/*.test.js\""
+  }
+}

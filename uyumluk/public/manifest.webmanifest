@@ -1,0 +1,14 @@
+{
+  "name": "uyumluk",
+  "short_name": "uyumluk",
+  "description": "ekşi'ciler için hilesiz uyum testi",
+  "lang": "tr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f4f1",
+  "theme_color": "#ff4d6d",
+  "icons": [
+    { "src": "/static/img/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/static/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
