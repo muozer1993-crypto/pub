@@ -144,11 +144,14 @@ export function makeModeration({ cfg, db, auth, quizzes, attempts }) {
           }
         }
       } else if (kind === 'quiz') {
-        // auto-unlisted by reports and the admin found nothing: back to keşfet
-        const auto = db.get("SELECT 1 AS x FROM audit WHERE action = 'auto_unlist' AND detail = ? LIMIT 1", target);
-        if (auto) {
-          const r = db.run("UPDATE quizzes SET listed = 1 WHERE slug = ? AND status = 'open' AND listed = 0", target);
-          if (r.changes) audit(admin.id, 'relist', target);
+        // auto-unlisted by reports and the admin found nothing: back to keşfet,
+        // but only if that unlisting is the latest word and the owner still wants it listed
+        const last = db.get("SELECT action FROM audit WHERE action IN ('auto_unlist', 'relist') AND detail = ? ORDER BY id DESC LIMIT 1", target);
+        const q = db.get("SELECT id, version_id FROM quizzes WHERE slug = ? AND status = 'open' AND listed = 0", target);
+        const v = last && last.action === 'auto_unlist' && q && q.version_id ? quizzes.version(q.version_id) : null;
+        if (v && v.data.settings.listed) {
+          db.run('UPDATE quizzes SET listed = 1 WHERE id = ?', q.id);
+          audit(admin.id, 'relist', target);
         }
       }
       db.run(

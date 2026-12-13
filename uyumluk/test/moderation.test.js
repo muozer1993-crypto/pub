@@ -91,6 +91,17 @@ test('a quiz reported by 3 distinct users leaves keşfet; admin dismissal brings
   assert.equal(db().get("SELECT COUNT(*) AS c FROM reports WHERE target = ? AND status = 'dismissed'", q2.slug).c, 3);
   assert.ok(db().get("SELECT 1 AS x FROM audit WHERE action = 'report_dismiss_quiz' AND detail = ?", q2.slug));
   assert.equal((await admin.post('/api/admin/reports/resolve', { kind: 'quiz', target: q2.slug, action: 'dismiss' })).status, 404, 'nothing open anymore');
+
+  // dismissed reports do not count again; three new reporters unlist it again
+  for (let i = 0; i < 3; i++) {
+    const c = await user('modikinci');
+    assert.equal((await c.post('/api/reports', { kind: 'quiz', target: q2.slug, reason: 'spam' })).status, 200);
+    assert.equal(listed(), i < 2 ? 1 : 0, `second round, after ${i + 1} reporters`);
+  }
+  // the owner turns listing off meanwhile: a dismissal must not put it back on keşfet
+  db().run("UPDATE quiz_versions SET data = json_set(data, '$.settings.listed', json('false')) WHERE quiz_id = ?", q2.id);
+  assert.equal((await admin.post('/api/admin/reports/resolve', { kind: 'quiz', target: q2.slug, action: 'dismiss' })).status, 200);
+  assert.equal(listed(), 0, 'owner no longer wants it listed');
 });
 
 test('admin actions: only admins; kaldır removes quizzes, result cards and users', async () => {
