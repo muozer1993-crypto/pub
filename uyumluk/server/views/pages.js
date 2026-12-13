@@ -242,6 +242,8 @@ export function quizPage(ctx, { quiz, data, attempt, solves, isOwner }) {
     cta = retry
       ? html`<div class="note">${quiz.owner_nick ? `@${quiz.owner_nick}` : 'test sahibi'} sana bir hak daha verdi. baştan çözüyorsun, eski sonucun arşive kalktı.</div><a class="btn btn-lg" href="/t/${quiz.slug}/coz">${retry.fresh ? 'baştan başla' : 'kaldığın yerden devam et'}</a>`
       : html`<a class="btn btn-lg" href="/t/${quiz.slug}/coz">kaldığın yerden devam et</a>`;
+  } else if (u && cfg.moderation && cfg.moderation.isBlocked(quiz.owner_id, u.id)) {
+    cta = html`<div class="note">test sahibi seni bu testten uzak tutmak istemiş. sözlük geniş.</div>`;
   } else if (quiz.status !== 'open') {
     cta = html`<div class="note">bu test şu an yeni çözüm kabul etmiyor.</div>`;
   } else if (!u) {

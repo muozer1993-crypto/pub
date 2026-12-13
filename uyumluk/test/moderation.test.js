@@ -165,7 +165,9 @@ test('the owner blocks a nick: no new starts on any of their quizzes, results hi
   assert.equal(attemptRow(attemptId).hidden, 1, 'old results hidden');
   assert.equal((await owner.post('/api/blocks', { attemptId })).status, 200, 'blocking twice is harmless');
 
-  await solver.page(`/t/${qb.slug}`);
+  const blockedPage = await solver.page(`/t/${qb.slug}`);
+  assert.match(blockedPage.text, /uzak tutmak istemiş/);
+  assert.doesNotMatch(blockedPage.text, /id="start"/);
   const s = await solver.post('/api/attempts', { slug: qb.slug });
   assert.equal(s.status, 403);
   assert.equal(s.json.error, 'test sahibi seni bu testten uzak tutmak istemiş. sözlük geniş.');
@@ -177,6 +179,7 @@ test('the owner blocks a nick: no new starts on any of their quizzes, results hi
   const u = await owner.post('/api/blocks/remove', { id: key });
   assert.equal(u.status, 200, u.text);
   assert.equal((await owner.post('/api/blocks/remove', { id: key })).status, 404);
+  assert.match((await solver.page(`/t/${qb.slug}`)).text, /id="start"/);
   const s2 = await solver.post('/api/attempts', { slug: qb.slug });
   assert.equal(s2.status, 200, s2.text);
 });
