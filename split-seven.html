@@ -42,7 +42,10 @@ p{margin:0}
 .logo{margin:0;font:900 clamp(40px,12.5cqw,62px)/.9 var(--goth);color:var(--ink);text-align:center;text-shadow:-1.5px 0 var(--pink),1.5px 0 var(--cyan),0 0 26px #ff2e8855;touch-action:none}
 
 /* setup */
-#setup{overflow-y:auto;overscroll-behavior:contain}
+#setup{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7b3cff55 transparent}
+#setup::-webkit-scrollbar{width:6px}
+#setup::-webkit-scrollbar-thumb{background:#7b3cff55;border-radius:3px}
+#setup::-webkit-scrollbar-track{background:transparent}
 .sb{display:flex;flex-direction:column;gap:14px;width:100%;margin:auto 0}
 .kick{font:700 14px/1.2 var(--ui);letter-spacing:.2em;color:var(--violet);text-align:center}
 .fld{display:flex;flex-direction:column;gap:7px}
@@ -210,7 +213,7 @@ p{margin:0}
 .dlg p{font:400 34px/1.05 var(--shout);text-align:center}
 #turn{position:absolute;inset:0;z-index:80;display:none;place-items:center;background:var(--bg);text-align:center}
 #turn b{font:400 44px/1.05 var(--shout);color:var(--ink);text-shadow:-1.5px 0 var(--pink),1.5px 0 var(--cyan)}
-@media (orientation:landscape) and (max-height:520px){#turn{display:grid}}
+@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#turn{display:grid}}
 @media (prefers-reduced-motion:reduce){.vin,.arrow,.hint.on,.dot,#rec.pressing .pressing{animation:none}.sleeve{transition:none}}
 </style>
 </head>
@@ -437,7 +440,8 @@ function replaySound(lead) {
 }
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 let wl = null;
-async function wake() { try { if (!wl && 'wakeLock' in navigator) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
+const wlOK = () => { try { const p = document.permissionsPolicy || document.featurePolicy; return !p || !p.allowsFeature || p.allowsFeature('screen-wake-lock'); } catch (e) { return true; } };
+async function wake() { try { if (!wl && 'wakeLock' in navigator && wlOK()) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
 
 /* ---------- screens ---------- */
 const scr = { setup: $('#setup'), home: $('#home'), play: $('#play'), rec: $('#rec'), crate: $('#crate') };

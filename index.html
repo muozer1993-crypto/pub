@@ -451,7 +451,8 @@ function seqTick() {
 }
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 let wl = null;
-async function wake() { try { if (!wl && 'wakeLock' in navigator) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
+const wlOK = () => { try { const p = document.permissionsPolicy || document.featurePolicy; return !p || !p.allowsFeature || p.allowsFeature('screen-wake-lock'); } catch (e) { return true; } };
+async function wake() { try { if (!wl && 'wakeLock' in navigator && wlOK()) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
 
 /* ---------- sprites ---------- */
 const VB = { 's-skull': '0 0 64 64', 's-tomb': '0 0 60 78', 's-car': '0 0 64 46' };
