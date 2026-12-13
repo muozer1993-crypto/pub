@@ -249,7 +249,9 @@ export function createApp(cfg) {
     const mutual = viewer !== 'guest' && a.solver_nick && a.owner_nick ? attempts.mutual(a.owner_id, a.solver_id, a.percent) : null;
     // the rank is the one frozen at finish (rank_pos/rank_total), never recomputed
     const rank = !a.hidden && a.rank_pos && a.rank_total ? { rank: a.rank_pos, total: a.rank_total } : null;
-    page(ctx, P.resultPage(ctx, { a, rank, viewer, settings, mutual, v }));
+    // for the "mesaj" share text: the solver's own open quiz, so the owner can solve back
+    const own = viewer === 'solver' ? db.get("SELECT slug FROM quizzes WHERE owner_id = ? AND status = 'open' AND version_id IS NOT NULL ORDER BY id DESC LIMIT 1", a.solver_id) : null;
+    page(ctx, P.resultPage(ctx, { a, rank, viewer, settings, mutual, v, backUrl: own ? `${cfg.publicUrl}/t/${own.slug}` : null }));
   });
 
   router.get('/kesfet', (ctx) => page(ctx, P.explorePage(ctx, { items: quizzes.listed(60) })));

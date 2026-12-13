@@ -115,6 +115,9 @@ test('mutual compatibility is shown only to the two, below the card, in both dir
   assert.match(asOwner.text, new RegExp(`karşılıklı uyum %\\d+ · sen ona %${pba}, o sana %${pab}`));
   assert.doesNotMatch((await t.client().page(`/s/${ab.code}`)).text, /karşılıklı uyum %/);
   assert.doesNotMatch((await (await solver('ucuncu')).page(`/s/${ab.code}`)).text, /karşılıklı uyum %/);
+  // the "mesaj" share text gets the solver's own quiz link, for the solver only
+  assert.equal(pageData(asSolver.text).backUrl, `${t.base}/t/${qa.slug}`);
+  assert.equal(pageData(asOwner.text).backUrl, null);
 });
 
 test('own answers are listed for the solver only, without scoring data', async () => {

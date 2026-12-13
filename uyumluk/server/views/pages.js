@@ -294,7 +294,7 @@ export function playPage(ctx, { quiz, data, attemptId }) {
 
 // ---------------------------------------------------------------------------
 
-export function resultPage(ctx, { a, rank, viewer, settings, mutual, v }) {
+export function resultPage(ctx, { a, rank, viewer, settings, mutual, v, backUrl = null }) {
   const cfg = ctx.cfg;
   const b = band(a.percent);
   const verifyUrl = `${cfg.publicUrl}/s/${a.code}`;
@@ -376,6 +376,7 @@ export function resultPage(ctx, { a, rank, viewer, settings, mutual, v }) {
       app: cfg.appName,
       viewer,
       attemptId: viewer === 'solver' ? a.id : null,
+      backUrl: viewer === 'solver' ? backUrl : null,
     },
   });
 }
