@@ -23,6 +23,9 @@ export function makeAttempts({ cfg, db, quizzes }) {
   function start(user, quiz) {
     if (!user.verified_at) throw new HttpError(403, 'çözmek için ekşi nickini doğrulaman lazım');
     if (quiz.owner_id === user.id) throw new HttpError(403, 'kendi testini çözemezsin: düzenleme ekranındaki önizlemeyi kullan');
+    if (db.get('SELECT 1 AS x FROM quiz_blocks b JOIN users u ON u.nick_key = b.nick_key WHERE b.owner_id = ? AND u.id = ?', quiz.owner_id, user.id)) {
+      throw new HttpError(403, 'test sahibi seni bu testten uzak tutmak istemiş. sözlük geniş.');
+    }
     const existing = db.get('SELECT id, status, code FROM attempts WHERE quiz_id = ? AND solver_id = ?', quiz.id, user.id);
     if (existing) return existing;
     if (quiz.status !== 'open' || !quiz.version_id) throw new HttpError(403, 'bu test şu an yeni çözüm kabul etmiyor');
@@ -301,6 +304,53 @@ export function makeAttempts({ cfg, db, quizzes }) {
 
 
   // @@slot:moderation
+  /** Owner grants one more try ("bir hak daha"): archive the result, reset the same row. */
+  api.grantRetry = function grantRetry(attemptId, owner) {
+    return db.tx(() => {
+      const a = db.get(
+        `SELECT a.*, q.owner_id, q.status AS quiz_status, q.version_id AS quiz_version_id, u.nick AS solver_nick
+           FROM attempts a JOIN quizzes q ON q.id = a.quiz_id JOIN users u ON u.id = a.solver_id WHERE a.id = ?`,
+        Number(attemptId) || 0,
+      );
+      if (!a || a.owner_id !== owner.id) throw new HttpError(404, 'sonuç bulunamadı');
+      if (a.status !== 'done') throw new HttpError(400, 'bu çözüm daha bitmemiş, zaten devam edebilir');
+      if (a.scrubbed || !a.solver_nick) throw new HttpError(400, 'bu nick hesabını silmiş');
+      if ((a.try_num || 1) >= 3) throw new HttpError(400, 'bir kişiye en fazla 2 kez ek hak verilebilir. (bkz: üç kere maşallah)');
+      if (a.quiz_status === 'deleted' || !a.quiz_version_id) throw new HttpError(400, 'bu test kaldırılmış');
+      const v = quizzes.version(a.quiz_version_id);
+      if (!v || !v.data.questions.length) throw new HttpError(400, 'bu testte soru kalmamış');
+      db.run(
+        `INSERT INTO attempt_archive(attempt_id, quiz_id, version_id, solver_id, try_num, percent, answers, breakdown, code, finished_at, archived_at, archived_by)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        a.id,
+        a.quiz_id,
+        a.version_id,
+        a.solver_id,
+        a.try_num || 1,
+        a.percent,
+        a.answers,
+        a.breakdown,
+        a.code,
+        a.finished_at,
+        now(),
+        owner.id,
+      );
+      const seed = randomCode(12);
+      db.run(
+        `UPDATE attempts SET status = 'active', seed = ?, qorder = ?, cur = 0, answers = '{}', served_at = NULL, percent = NULL, raw = NULL, deal = NULL,
+                gold = NULL, breakdown = NULL, code = NULL, finished_at = NULL, rank_pos = NULL, rank_total = NULL, blur_total = 0,
+                try_num = try_num + 1, version_id = ?, started_at = ?
+          WHERE id = ? AND status = 'done'`,
+        seed,
+        JSON.stringify(attemptOrder(v.data, seed)),
+        v.id,
+        now(),
+        a.id,
+      );
+      db.run('INSERT INTO audit(at, actor_id, action, detail) VALUES (?,?,?,?)', now(), owner.id, 'grant_retry', String(a.id));
+      return { ok: true, tryNum: (a.try_num || 1) + 1, left: 3 - ((a.try_num || 1) + 1) };
+    });
+  };
 
 
   // @@slot:player
