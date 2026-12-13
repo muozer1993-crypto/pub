@@ -152,7 +152,8 @@ test('error pages: 404 for pages and tests, 429 and 500 copy', async () => {
 
   const quiz = await c.page('/t/aaaaaaa');
   assert.equal(quiz.status, 404);
-  assert.match(quiz.text, /böyle bir test yok\. ya silindi ya hiç var olmadı\./);
+  assert.match(quiz.text, /<h1>böyle bir test yok<\/h1>/);
+  assert.match(quiz.text, /ya silindi ya hiç var olmadı\./);
 
   const ctx = { cfg: t.cfg, user: null, path: '/bir-yer', csrf: '' };
   const slow = String(errorPage(ctx, 429, 'çok hızlı gidiyorsun, biraz bekle'));

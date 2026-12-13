@@ -531,8 +531,8 @@ export function howPage(ctx) {
   const body = html`
 <article class="doc card">
   <h1>nasıl çalışır?</h1>
-  <p>${cfg.appName}, ekşi'de "testimi çözün" diye link atmanın kopyasız hali. test sahibi soruları ve gizli puanlamayı hazırlar, çözen tek hakla çözer ve sadece toplam uyumunu görür. hangi cevabın ne getirdiğini çözen hiçbir zaman görmez; (bkz: gizem).</p>
-  <p class="small muted">içindekiler: ${bkz('test sahibi', '#sahip')} ${bkz('puanlama', '#puan')} ${bkz('hile koruması', '#hile')} ${bkz('ekşi doğrulaması', '#dogrulama')} ${bkz('gizlilik', '#gizlilik')} ${bkz('kurallar', '#kurallar')}</p>
+  <p>${cfg.appName}, ekşi'de "testimi çözün" diye link atmanın kopyasız hali. test sahibi soruları ve gizli puanlamayı hazırlar, çözen tek hakla çözer ve sadece toplam uyumunu görür. hangi cevabın ne getirdiğini çözen hiçbir zaman görmez. (bkz: gizem)</p>
+  <p class="small muted">içindekiler: ${bkz('test sahibi', '#sahip')} ${bkz('puanlama', '#puan')} ${bkz('hile koruması', '#hile')} ${bkz('ekşi doğrulaması', '#dogrulama')} ${bkz('gizlilik', '#gizlilik')} ${bkz('kurallar', '#kurallar')} ${bkz('resmi değildir', '#resmi')}</p>
 
   <h2 id="sahip">test sahibi ne yapar?</h2>
   <ul>
@@ -683,8 +683,8 @@ export function errorPage(ctx, status, message) {
   const isQuiz = status === 404 && /^\/t\//.test(ctx.path || '');
   const title = isQuiz ? 'böyle bir test yok' : e.title;
   // 5xx messages are generic anyway, the witty line says it better; 4xx keep the specific reason
-  const msg = status >= 500 ? '' : message || '';
-  const line = isQuiz ? 'böyle bir test yok. ya silindi ya hiç var olmadı.' : e.line;
+  const msg = status >= 500 || isQuiz ? '' : message || '';
+  const line = isQuiz ? 'ya silindi ya hiç var olmadı. (bkz: link yanlış kopyalanmış)' : e.line;
   const body = html`
 <section class="narrow card center errorbox">
   <p class="err-code">${status}</p>
