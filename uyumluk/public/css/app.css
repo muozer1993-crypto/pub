@@ -2541,3 +2541,21 @@ textarea::placeholder {
 .features > * {
   min-width: 0;
 }
+
+/* ==========================================================================
+   feature slots: each workstream adds its rules directly below its own marker
+   ========================================================================== */
+
+/* @@slot:result */
+
+
+/* @@slot:moderation */
+
+
+/* @@slot:player */
+
+
+/* @@slot:lint */
+
+
+/* @@slot:a11y */

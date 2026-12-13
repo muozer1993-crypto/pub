@@ -107,6 +107,56 @@ const MIGRATIONS = [
     detail     TEXT
   );
   `,
+  // 2: result ranks frozen at finish time, owner-granted retries, reports, owner blocks
+  `
+  ALTER TABLE attempts ADD COLUMN rank_pos INTEGER;     -- rank among done attempts when this one finished
+  ALTER TABLE attempts ADD COLUMN rank_total INTEGER;   -- number of done attempts at that moment (incl. this one)
+  ALTER TABLE attempts ADD COLUMN try_num INTEGER NOT NULL DEFAULT 1; -- 2+ = owner granted another try
+
+  -- previous results of an attempt that was reset by an owner-granted retry
+  CREATE TABLE attempt_archive (
+    id          INTEGER PRIMARY KEY,
+    attempt_id  INTEGER NOT NULL REFERENCES attempts(id),
+    quiz_id     INTEGER NOT NULL,
+    version_id  INTEGER NOT NULL,
+    solver_id   INTEGER NOT NULL,
+    try_num     INTEGER NOT NULL,
+    percent     INTEGER,
+    answers     TEXT,
+    breakdown   TEXT,
+    code        TEXT,
+    finished_at INTEGER,
+    archived_at INTEGER NOT NULL,
+    archived_by INTEGER
+  );
+  CREATE INDEX attempt_archive_attempt ON attempt_archive(attempt_id);
+
+  -- user reports (şikayet): quiz, result card or user
+  CREATE TABLE reports (
+    id          INTEGER PRIMARY KEY,
+    at          INTEGER NOT NULL,
+    reporter_id INTEGER NOT NULL REFERENCES users(id),
+    kind        TEXT NOT NULL,               -- quiz | result | user
+    target      TEXT NOT NULL,               -- quiz slug | result code | user nick
+    reason      TEXT NOT NULL,
+    note        TEXT,
+    status      TEXT NOT NULL DEFAULT 'open', -- open | done | dismissed
+    resolved_by INTEGER,
+    resolved_at INTEGER,
+    UNIQUE (reporter_id, kind, target)
+  );
+  CREATE INDEX reports_status ON reports(status, at);
+  CREATE INDEX reports_target ON reports(kind, target);
+
+  -- a quiz owner keeps a nick away from all of their quizzes
+  CREATE TABLE quiz_blocks (
+    owner_id    INTEGER NOT NULL REFERENCES users(id),
+    nick_key    TEXT NOT NULL,
+    nick        TEXT,
+    at          INTEGER NOT NULL,
+    PRIMARY KEY (owner_id, nick_key)
+  );
+  `,
 ];
 
 export function openDb(file) {

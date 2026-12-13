@@ -293,5 +293,18 @@ export function makeAttempts({ cfg, db, quizzes }) {
     if (!r.changes) throw new HttpError(404, 'sonuç bulunamadı');
   }
 
-  return { start, state, answer, byCode, rank, reverse, mutual, listForQuiz, activeCount, listForSolver, recentOnOwner, ownerView, setHidden, load };
+  const api = { start, state, answer, byCode, rank, reverse, mutual, listForQuiz, activeCount, listForSolver, recentOnOwner, ownerView, setHidden, load };
+
+  // feature slots: add new functions as `api.name = function name(...) {...}` directly below your marker
+
+  // @@slot:result
+
+
+  // @@slot:moderation
+
+
+  // @@slot:player
+
+
+  return api;
 }

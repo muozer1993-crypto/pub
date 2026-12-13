@@ -204,6 +204,17 @@ export function answerFor(q, strategy = 'good') {
   }
 }
 
+/**
+ * Current state of an attempt with the question served. If the server asks for
+ * a "ready" tap before a timed question (state.pending), this sends it.
+ * Use this instead of a raw GET whenever a test needs the current question.
+ */
+export async function current(c, attemptId) {
+  let st = (await c.get(`/api/attempts/${attemptId}`)).json;
+  if (st && st.status === 'active' && st.pending) st = (await c.post(`/api/attempts/${attemptId}/ready`, {})).json;
+  return st;
+}
+
 /** Solve a quiz through the API. Returns { attemptId, code, states } */
 export async function solve(t, c, slug, strategy = 'good') {
   await c.page(`/t/${slug}`);
@@ -211,13 +222,14 @@ export async function solve(t, c, slug, strategy = 'good') {
   assert.equal(s.status, 200, s.text);
   const attemptId = s.json.id;
   const states = [];
-  let st = (await c.get(`/api/attempts/${attemptId}`)).json;
+  let st = await current(c, attemptId);
   while (st.status === 'active') {
     states.push(st);
     t.tick(1500);
     const r = await c.post(`/api/attempts/${attemptId}/answer`, { qid: st.question.id, value: answerFor(st.question, strategy), blur: 0 });
     assert.equal(r.status, 200, r.text);
     st = r.json;
+    if (st.status === 'active' && st.pending) st = await current(c, attemptId);
   }
   return { attemptId, code: st.code, states };
 }

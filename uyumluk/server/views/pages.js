@@ -634,3 +634,17 @@ export function errorPage(ctx, status, message) {
 </section>`;
   return layout(ctx, { title: titles[status] || 'hata', body, noindex: true });
 }
+
+// ---------------------------------------------------------------------------
+// feature slots: each workstream adds new page functions directly below its own marker
+
+// @@slot:result
+
+
+// @@slot:moderation
+
+
+// @@slot:player
+
+
+// @@slot:copy

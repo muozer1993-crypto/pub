@@ -450,6 +450,24 @@ export function createApp(cfg) {
   });
 
   // -------------------------------------------------------------------------
+  // feature slots: each workstream adds its routes directly below its own marker
+
+  // @@slot:result
+
+
+  // @@slot:moderation
+
+
+  // @@slot:player
+
+
+  // @@slot:lint
+
+
+  // @@slot:ops
+
+
+  // -------------------------------------------------------------------------
   // request handler
 
   async function handle(req, res) {
