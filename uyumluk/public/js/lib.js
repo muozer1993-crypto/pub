@@ -81,10 +81,22 @@ export async function api(method, url, body) {
   return data;
 }
 
+/** True when the user asked the OS for less motion. */
+export function prefersReducedMotion() {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** 'smooth' or 'auto' for scrollIntoView/scrollTo, honouring reduced motion. */
+export const scrollBehavior = () => (prefersReducedMotion() ? 'auto' : 'smooth');
+
 export function toast(message, kind = 'info', ms = 3200) {
   const box = document.getElementById('toasts');
   if (!box) return;
-  const t = h('div', { class: `toast toast-${kind}`, role: kind === 'error' ? 'alert' : 'status' }, message);
+  // errors stay up long enough to be read (and heard) in full
+  if (kind === 'error') ms = Math.max(ms, 6000);
+  // #toasts is a polite live region already; errors interrupt with role=alert.
+  // Plain toasts get no role of their own so they are not announced twice.
+  const t = h('div', { class: `toast toast-${kind}`, role: kind === 'error' ? 'alert' : null, 'aria-atomic': 'true' }, message);
   box.appendChild(t);
   requestAnimationFrame(() => t.classList.add('in'));
   setTimeout(() => {
@@ -130,6 +142,7 @@ export function debounce(fn, ms) {
 export function formError(form, message) {
   const el = form.querySelector('.form-error');
   if (!el) return toast(message, 'error');
+  if (!el.hasAttribute('role')) el.setAttribute('role', 'alert');
   el.textContent = message || '';
   el.hidden = !message;
 }
@@ -149,31 +162,88 @@ export async function busy(btn, fn) {
   }
 }
 
+const FOCUSABLE =
+  'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, summary, [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+
+/** Keyboard-reachable, visible elements inside root, in tab order. */
+export function focusables(root) {
+  return Array.from(root.querySelectorAll(FOCUSABLE)).filter(
+    (el) => el.tabIndex >= 0 && !el.closest('[hidden], [inert]') && el.getClientRects().length > 0,
+  );
+}
+
+/**
+ * Where Tab (or Shift+Tab) should go inside a focus trap: the element to
+ * focus, or null to let the browser move focus normally.
+ */
+export function trapTarget(list, active, shift = false) {
+  if (!list.length) return null;
+  const i = list.indexOf(active);
+  if (i === -1) return shift ? list[list.length - 1] : list[0];
+  if (shift && i === 0) return list[list.length - 1];
+  if (!shift && i === list.length - 1) return list[0];
+  return null;
+}
+
+const openModals = [];
+let modalSeq = 0;
+
 export function modal({ title, body, actions = [], onClose, wide = false }) {
   const prevFocus = document.activeElement;
+  const titleId = `modal-title-${++modalSeq}`;
+  let closed = false;
+  const inerted = [];
   const close = () => {
+    if (closed) return;
+    closed = true;
     overlay.remove();
     document.removeEventListener('keydown', onKey);
-    document.body.classList.remove('has-modal');
-    if (prevFocus && prevFocus.focus) prevFocus.focus();
+    const i = openModals.indexOf(handle);
+    if (i !== -1) openModals.splice(i, 1);
+    for (const el of inerted) el.inert = false;
+    if (!openModals.length) document.body.classList.remove('has-modal');
+    if (prevFocus && prevFocus.isConnected && prevFocus.focus) prevFocus.focus();
     if (onClose) onClose();
   };
   const onKey = (e) => {
-    if (e.key === 'Escape') close();
+    // only the top-most modal reacts, so nested dialogs close one at a time
+    if (openModals[openModals.length - 1] !== handle) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    } else if (e.key === 'Tab') {
+      const list = focusables(dialog);
+      const next = list.length ? trapTarget(list, document.activeElement, e.shiftKey) : dialog;
+      if (next) {
+        e.preventDefault();
+        next.focus();
+      }
+    }
   };
   const dialog = h(
     'div',
-    { class: `modal ${wide ? 'modal-wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-    h('div', { class: 'modal-head' }, h('h2', { text: title }), h('button', { class: 'icon-btn', 'aria-label': 'kapat', onclick: close }, '✕')),
+    { class: `modal ${wide ? 'modal-wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' },
+    h('div', { class: 'modal-head' }, h('h2', { id: titleId, text: title }), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'kapat', onclick: close }, '✕')),
     h('div', { class: 'modal-body' }, body),
     actions.length ? h('div', { class: 'modal-actions' }, actions) : null,
   );
   const overlay = h('div', { class: 'overlay', onclick: (e) => e.target === overlay && close() }, dialog);
+  // hide the page behind the dialog from keyboard and screen readers (toasts stay live)
+  for (const el of document.body.children) {
+    if (el.id === 'toasts' || el.tagName === 'SCRIPT' || el.inert) continue;
+    el.inert = true;
+    inerted.push(el);
+  }
   document.body.appendChild(overlay);
   document.body.classList.add('has-modal');
   document.addEventListener('keydown', onKey);
-  setTimeout(() => (dialog.querySelector('input, textarea, button:not(.icon-btn)') || dialog).focus(), 30);
-  return { close, el: dialog };
+  const handle = { close, el: dialog };
+  openModals.push(handle);
+  setTimeout(() => {
+    if (closed || dialog.contains(document.activeElement)) return;
+    (dialog.querySelector('input, textarea, select, button:not(.icon-btn)') || dialog).focus();
+  }, 30);
+  return handle;
 }
 
 export function confirmBox(title, text, okText = 'tamam', danger = false) {
