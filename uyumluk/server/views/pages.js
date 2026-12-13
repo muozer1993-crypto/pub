@@ -236,9 +236,12 @@ export function quizPage(ctx, { quiz, data, attempt, solves, isOwner }) {
   } else if (attempt && attempt.status === 'done' && attempt.code) {
     cta = html`<div class="note">bu testi çözdün. tek hak vardı, kullandın 🙂</div><a class="btn btn-lg" href="/s/${attempt.code}">sonucumu gör</a>`;
   } else if (attempt && attempt.status === 'done') {
-    cta = html`<div class="note">bu testi bu nickle daha önce çözmüşsün (sonuç hesap silinirken silindi). tek hak kuralı yüzünden tekrar çözülemiyor.</div>`;
+    cta = html`<div class="note">bu testi bu nickle daha önce çözmüşsün (sonuç kartı artık yok: hesap silinmiş ya da kart kaldırılmış). tek hak kuralı yüzünden tekrar çözülemiyor.</div>`;
   } else if (attempt) {
-    cta = html`<a class="btn btn-lg" href="/t/${quiz.slug}/coz">kaldığın yerden devam et</a>`;
+    const retry = cfg.moderation ? cfg.moderation.retryOf(attempt.id) : null;
+    cta = retry
+      ? html`<div class="note">${quiz.owner_nick ? `@${quiz.owner_nick}` : 'test sahibi'} sana bir hak daha verdi. baştan çözüyorsun, eski sonucun arşive kalktı.</div><a class="btn btn-lg" href="/t/${quiz.slug}/coz">${retry.fresh ? 'baştan başla' : 'kaldığın yerden devam et'}</a>`
+      : html`<a class="btn btn-lg" href="/t/${quiz.slug}/coz">kaldığın yerden devam et</a>`;
   } else if (quiz.status !== 'open') {
     cta = html`<div class="note">bu test şu an yeni çözüm kabul etmiyor.</div>`;
   } else if (!u) {

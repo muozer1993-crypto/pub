@@ -205,10 +205,16 @@ export function makeModeration({ cfg, db, auth, quizzes, attempts }) {
     return new Set(db.all('SELECT u.id FROM quiz_blocks b JOIN users u ON u.nick_key = b.nick_key WHERE b.owner_id = ?', ownerId).map((r) => r.id));
   }
 
+  /** An active attempt reset by an owner-granted retry: { tryNum, fresh } or null. */
+  function retryOf(attemptId) {
+    const a = db.get("SELECT try_num, cur, served_at FROM attempts WHERE id = ? AND status = 'active'", Number(attemptId) || 0);
+    return a && a.try_num > 1 ? { tryNum: a.try_num, fresh: a.cur === 0 && !a.served_at } : null;
+  }
+
   /** attempt id -> try_num for one quiz (owner's results page) */
   function tryNums(quizId) {
     return new Map(db.all('SELECT id, try_num FROM attempts WHERE quiz_id = ?', quizId).map((r) => [r.id, r.try_num || 1]));
   }
 
-  return { report, openGroups, resolve, isBlocked, block, unblock, listBlocks, blockedUserIds, tryNums };
+  return { report, openGroups, resolve, isBlocked, block, unblock, listBlocks, blockedUserIds, tryNums, retryOf };
 }

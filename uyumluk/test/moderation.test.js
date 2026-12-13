@@ -2,7 +2,7 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startApp, register, publishQuiz, sampleQuiz, solve, answerFor, current } from './_helpers.js';
+import { startApp, register, publishQuiz, sampleQuiz, solve, answerFor, current, keysDeep, SECRET_KEYS } from './_helpers.js';
 
 let t;
 let owner;
@@ -203,6 +203,13 @@ test('bir hak daha: archive, reset, play again with a new code; owner-only; at m
   // the solver's quiz page lets them continue
   const qp = await solver.page(`/t/${q.slug}`);
   assert.match(qp.text, new RegExp(`/t/${q.slug}/coz`));
+  assert.match(qp.text, /sana bir hak daha verdi/);
+  assert.match(qp.text, /baştan başla/);
+  const fresh = await current(solver, first.attemptId);
+  assert.equal(fresh.status, 'active');
+  assert.equal(fresh.index, 0);
+  for (const k of SECRET_KEYS) assert.ok(!keysDeep(fresh).has(k), `"${k}" leaked after a retry`);
+  assert.doesNotMatch(JSON.stringify(fresh), /lülülülülülü|gizli-mesaj-xyz/);
   const second = await solve(t, solver, q.slug, 'bad');
   assert.equal(second.attemptId, first.attemptId, 'same attempt row');
   assert.ok(second.code && second.code !== oldCode, 'new code');
