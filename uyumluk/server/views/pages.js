@@ -402,7 +402,7 @@ ${stats.count ? html`<section class="card"><h2>dağılım</h2>${histogram(stats.
       <td class="hide-sm">${r.mutual ? html`${pct(r.mutual.percent)}${r.mutual.percent >= 70 ? ' 💘' : ''}` : html`<span class="muted">–</span>`}</td>
       <td class="hide-sm muted small">${fmtDateTime(r.finished_at)}${r.version_num > 1 ? html` · v${r.version_num}` : ''}</td>
       <td class="nowrap"><a class="btn btn-sm btn-ghost" href="/panel/sonuc/${r.id}">detay</a> <button class="btn btn-sm btn-ghost" data-hide="${r.id}" data-hidden="${r.hidden ? 1 : 0}">${r.hidden ? 'göster' : 'gizle'}</button>${
-        (tries.get(r.id) || 1) < 3 && !r.scrubbed
+        (tries.get(r.id) || 1) < 3 && !r.scrubbed && !blockedKeys.has(r.solver_id)
           ? html` <button class="btn btn-sm btn-ghost" data-retry="${r.id}" data-nick="${r.solver_nick || ''}" title="çözümü arşivlenir, baştan çözer">bir hak daha ver</button>`
           : ''
       }${blockedKeys.has(r.solver_id) ? html` <span class="chip">engelli</span>` : html` <button class="btn btn-sm btn-ghost" data-block="${r.id}" data-nick="${r.solver_nick || ''}">engelle</button>`}</td>

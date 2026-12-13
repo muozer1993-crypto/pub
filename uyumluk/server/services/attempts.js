@@ -317,6 +317,9 @@ export function makeAttempts({ cfg, db, quizzes }) {
       if (a.scrubbed || !a.solver_nick) throw new HttpError(400, 'bu nick hesabını silmiş');
       if ((a.try_num || 1) >= 3) throw new HttpError(400, 'bir kişiye en fazla 2 kez ek hak verilebilir. (bkz: üç kere maşallah)');
       if (a.quiz_status === 'deleted' || !a.quiz_version_id) throw new HttpError(400, 'bu test kaldırılmış');
+      if (db.get('SELECT 1 AS x FROM quiz_blocks b JOIN users u ON u.nick_key = b.nick_key WHERE b.owner_id = ? AND u.id = ?', owner.id, a.solver_id)) {
+        throw new HttpError(400, 'bu nick engelli. önce engeli kaldır');
+      }
       const v = quizzes.version(a.quiz_version_id);
       if (!v || !v.data.questions.length) throw new HttpError(400, 'bu testte soru kalmamış');
       db.run(

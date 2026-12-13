@@ -164,6 +164,8 @@ test('the owner blocks a nick: no new starts on any of their quizzes, results hi
   assert.equal(b.status, 200, b.text);
   assert.equal(attemptRow(attemptId).hidden, 1, 'old results hidden');
   assert.equal((await owner.post('/api/blocks', { attemptId })).status, 200, 'blocking twice is harmless');
+  assert.equal((await owner.post(`/api/attempts/${attemptId}/retry`, {})).status, 400, 'no extra try for a blocked nick');
+  assert.doesNotMatch((await owner.page(`/panel/test/${qa.id}/sonuclar`)).text, new RegExp(`data-retry="${attemptId}"`));
 
   const blockedPage = await solver.page(`/t/${qb.slug}`);
   assert.match(blockedPage.text, /uzak tutmak istemiş/);
