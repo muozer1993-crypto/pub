@@ -167,7 +167,7 @@ const SENSITIVE = [
   `${NB}sagli[kg](?!li|siz)`,
   `${NB}hastali[kg]`,
   `${NB}ilac`,
-  `${NB}terap`,
+  `${NB}terap(?!ist\\s+gibi)`,
   `${NB}depres`,
   `${NB}cinsel`,
   `${NB}(basortu|turban)`,
@@ -226,8 +226,9 @@ export function lintQuiz(quiz) {
     if (w && q.type === 'text' && q.vibeRight === q.vibeWrong) add(i, 'flat');
     const deal = hasDeal(q);
     if (w && deal) deals++;
-    if (deal && q.timeLimit > 0 && q.type !== 'text') add(i, 'timerDeal');
-    if (deal && isBody(q)) add(i, 'body');
+    // a red line only counts on a weighted question
+    if (w && deal && q.timeLimit > 0 && q.type !== 'text') add(i, 'timerDeal');
+    if (w && deal && isBody(q)) add(i, 'body');
     if (quiz.settings?.ownerSeesAnswers !== false) {
       const texts = [q.prompt, q.note, ...opts.map((o) => o.label)];
       if (texts.some((t) => t && isSensitive(t))) add(i, 'sensitive');

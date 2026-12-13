@@ -241,6 +241,8 @@ test('hard red lines on body measurements', () => {
     { type: 'single', prompt: 'hayat boyunca ne yaparsın?', importance: 3, options: [{ label: 'a', vibe: 2 }, { label: 'b', vibe: -2 }] },
   ]));
   const body = r.warnings.filter((w) => w.code === 'body').map((w) => w.qi);
+  const fun = lintQuiz(quizWith([{ type: 'number', prompt: 'boyun kaç?', importance: 0, min: 140, max: 210, unit: 'cm', ideal: [170, 190], zero: [160, 200], hardLo: true, timeLimit: 10 }]));
+  assert.ok(!codes(fun).includes('body') && !codes(fun).includes('timerDeal'), 'red lines on "just for fun" questions do not count');
   assert.deepEqual(body, [0, 1, 2]);
   assert.equal(r.warnings.find((w) => w.code === 'body').msg, 'vücut ölçüsünde sert kırmızı çizgi kırıcı olabilir, aralığı geniş tut');
 });
@@ -248,7 +250,7 @@ test('hard red lines on body measurements', () => {
 test('sensitive topics, with turkish suffixes and without false hits', () => {
   const hits = ['dinin ne?', 'namaz kılar mısın?', 'oruç tutar mısın?', 'inancın var mı?', 'mezhebin ne?', 'ateist misin?', 'siyasi görüşün?', 'siyasetle ilgilenir misin?', 'sağlığına dikkat eder misin?', 'kronik hastalığın var mı?', 'düzenli ilaç kullanır mısın?', 'terapiye gider misin?', 'depresyon geçirdin mi?', 'cinsel tercihin?', 'başörtüsü hakkında ne düşünüyorsun?', 'türbanlı biriyle olur musun?', 'dindar mısın?', 'saglik sorunun var mi?'];
   for (const s of hits) assert.ok(isSensitive(s), s);
-  const misses = ['oyun oynar mısın?', 'seçim yapamıyorum', 'müzik dinler misin?', 'dinlenmeyi sever misin?', 'dinozor mu dinamit mi?', 'sağlıklı beslenir misin?', 'futbol hastası mısın?', 'ilave ister misin?', 'hangisine inanırsın?', 'kahve mi çay mı?'];
+  const misses = ['oyun oynar mısın?', 'seçim yapamıyorum', 'müzik dinler misin?', 'dinlenmeyi sever misin?', 'dinozor mu dinamit mi?', 'sağlıklı beslenir misin?', 'futbol hastası mısın?', 'ilave ister misin?', 'hangisine inanırsın?', 'kahve mi çay mı?', 'dertleşme köşesi, terapist gibiyim'];
   for (const s of misses) assert.ok(!isSensitive(s), s);
   const quiz = quizWith([{ type: 'single', prompt: 'oruç tutar mısın?', importance: 3, options: [{ label: 'evet', vibe: 2 }, { label: 'hayır', vibe: 0 }] }, ...filler(5)]);
   const r = lintQuiz(quiz);
