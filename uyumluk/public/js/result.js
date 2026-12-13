@@ -1,10 +1,13 @@
 // Result page: PNG export of the result card (drawn on a canvas) and share text.
 import { pageData, toast, copyText, $, h, api, modal, busy, confirmBox } from './lib.js';
 
-const d = pageData();
+// the helpers below are pure (they only use ctx.measureText), so tests can load this file without a page
+const d = typeof document === 'undefined' ? {} : pageData();
 const W = 1080;
 const H = 1350;
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const MIN_SIZE = 18;
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -16,18 +19,64 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function fitText(ctx, text, maxW, size, weight = 700) {
+/** User-perceived characters, so an emoji (even a joined one) is never cut in half. */
+export function graphemes(text) {
+  const s = String(text);
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment);
+  return Array.from(s);
+}
+
+/** The text as is if it fits in maxW with the current font, else its longest start that fits plus "…". */
+export function ellipsize(ctx, text, maxW) {
+  const s = String(text);
+  if (ctx.measureText(s).width <= maxW) return s;
+  const chars = graphemes(s);
+  const cut = (n) => `${chars.slice(0, n).join('').trimEnd()}…`;
+  let lo = 0;
+  let hi = chars.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (ctx.measureText(cut(mid)).width <= maxW) lo = mid;
+    else hi = mid - 1;
+  }
+  return cut(lo);
+}
+
+/** The largest size (down to MIN_SIZE) at which text fits; ctx.font is left at that size. */
+export function fitSize(ctx, text, maxW, size, weight = 700, family = FONT) {
   let s = size;
-  do {
-    ctx.font = `${weight} ${s}px ${FONT}`;
-    if (ctx.measureText(text).width <= maxW) break;
-    s -= 2;
-  } while (s > 18);
+  ctx.font = `${weight} ${s}px ${family}`;
+  while (s > MIN_SIZE && ctx.measureText(String(text)).width > maxW) {
+    s = Math.max(MIN_SIZE, s - 2);
+    ctx.font = `${weight} ${s}px ${family}`;
+  }
   return s;
 }
 
-function wrap(ctx, text, maxW, maxLines) {
-  const words = String(text).split(/\s+/);
+/** Shrinks the font until text fits; at the minimum size it cuts with "…". Returns what to draw. */
+export function fitText(ctx, text, maxW, size, weight = 700, family = FONT) {
+  fitSize(ctx, text, maxW, size, weight, family);
+  return ellipsize(ctx, text, maxW);
+}
+
+/** Lines of at most maxW each, at most maxLines (the last one ends in "…" when cut). */
+export function wrap(ctx, text, maxW, maxLines) {
+  const words = [];
+  for (const w of String(text).split(/\s+/).filter(Boolean)) {
+    if (ctx.measureText(w).width <= maxW) {
+      words.push(w);
+      continue;
+    }
+    // a word wider than the line (a url, a long emoji run): break it by characters
+    let part = '';
+    for (const ch of graphemes(w)) {
+      if (part && ctx.measureText(part + ch).width > maxW) {
+        words.push(part);
+        part = ch;
+      } else part += ch;
+    }
+    if (part) words.push(part);
+  }
   const lines = [];
   let cur = '';
   for (const w of words) {
@@ -40,9 +89,26 @@ function wrap(ctx, text, maxW, maxLines) {
   if (cur) lines.push(cur);
   if (lines.length > maxLines) {
     lines.length = maxLines;
-    lines[maxLines - 1] = `${lines[maxLines - 1].replace(/\s+\S*$/, '')}…`;
+    const last = lines[maxLines - 1];
+    const cut = last.replace(/\s+\S*$/, '');
+    lines[maxLines - 1] = ellipsize(ctx, `${cut || last}…`, maxW);
   }
   return lines;
+}
+
+/**
+ * The "@solver × @owner" line: one line when it fits at a readable size, else two lines
+ * ("@solver ×" over "@owner") at one shared size, each cut with "…" if still too long.
+ */
+export function pairLines(ctx, solver, owner, maxW, size = 54, weight = 800) {
+  const one = `@${solver}  ×  @${owner}`;
+  const s1 = fitSize(ctx, one, maxW, size, weight);
+  if (s1 >= 36) return { size: s1, lines: [ellipsize(ctx, one, maxW)] };
+  const top = `@${solver}  ×`;
+  const bottom = `@${owner}`;
+  const s2 = Math.min(fitSize(ctx, top, maxW, 44, weight), fitSize(ctx, bottom, maxW, 44, weight));
+  ctx.font = `${weight} ${s2}px ${FONT}`;
+  return { size: s2, lines: [ellipsize(ctx, top, maxW), ellipsize(ctx, bottom, maxW)] };
 }
 
 export function drawCard(canvas) {
@@ -93,9 +159,12 @@ export function drawCard(canvas) {
   // pair
   ctx.textAlign = 'center';
   ctx.fillStyle = '#1d1b22';
-  const pair = `@${d.solver || 'silinmiş'}  ×  @${d.owner || 'silinmiş'}`;
-  fitText(ctx, pair, w - 120, 54, 800);
-  ctx.fillText(pair, cx, y + 205);
+  const pair = pairLines(ctx, d.solver || 'silinmiş', d.owner || 'silinmiş', w - 120);
+  if (pair.lines.length === 1) ctx.fillText(pair.lines[0], cx, y + 205);
+  else {
+    ctx.fillText(pair.lines[0], cx, y + 172);
+    ctx.fillText(pair.lines[1], cx, y + 172 + Math.round(pair.size * 1.2));
+  }
 
   // ring
   const ry = y + 470;
@@ -123,33 +192,31 @@ export function drawCard(canvas) {
   ctx.textBaseline = 'alphabetic';
 
   // label
-  ctx.font = `800 70px ${FONT}`;
-  fitText(ctx, `${d.emoji} ${d.label}`, w - 120, 70, 800);
-  ctx.fillText(`${d.emoji} ${d.label}`, cx, y + 805);
+  ctx.fillText(fitText(ctx, `${d.emoji} ${d.label}`, w - 120, 70, 800), cx, y + 805);
   ctx.fillStyle = '#6b6672';
-  ctx.font = `500 38px ${FONT}`;
-  ctx.fillText(`(bkz: ${d.bkz})`, cx, y + 865);
-  ctx.font = `italic 500 34px ${FONT}`;
-  ctx.fillText(d.line || '', cx, y + 920);
+  ctx.fillText(fitText(ctx, `(bkz: ${d.bkz})`, w - 120, 38, 500), cx, y + 865);
+  ctx.fillText(fitText(ctx, d.line || '', w - 120, 34, 'italic 500'), cx, y + 920);
 
   // meta
   ctx.fillStyle = '#1d1b22';
   ctx.font = `600 34px ${FONT}`;
   const meta = [`“${d.title || 'uyum testi'}”`];
-  let yy = y + 1000;
-  for (const ln of wrap(ctx, meta[0], w - 140, 2)) {
-    ctx.fillText(ln, cx, yy);
-    yy += 46;
-  }
   // only what the public card shows: the frozen rank (top half only) and the try marker.
   // the red-line hint and mutual compatibility are private and never drawn here.
   const extras = [];
   if (d.tryNum > 1) extras.push(`${d.tryNum}. deneme`);
   if (d.rank) extras.push(`çözdüğü an: ${d.rank.total} kişi içinde ${d.rank.pos}.`);
+  const titleLines = wrap(ctx, meta[0], w - 140, 2);
+  // a two-line title plus the extras line would run into the footer: pack them tighter
+  const tight = titleLines.length > 1 && extras.length > 0;
+  let yy = tight ? y + 972 : y + 1000;
+  for (const ln of titleLines) {
+    ctx.fillText(ln, cx, yy);
+    yy += tight ? 42 : 46;
+  }
   if (extras.length) {
     ctx.fillStyle = '#6b6672';
-    ctx.font = `500 32px ${FONT}`;
-    ctx.fillText(extras.join('  ·  '), cx, yy + 6);
+    ctx.fillText(fitText(ctx, extras.join('  ·  '), w - 120, tight ? 30 : 32, 500), cx, tight ? yy : yy + 6);
   }
 
   // footer
@@ -157,8 +224,7 @@ export function drawCard(canvas) {
   roundRect(ctx, x + 60, y + h - 130, w - 120, 78, 39);
   ctx.fill();
   ctx.fillStyle = '#5b5566';
-  ctx.font = `600 30px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
-  ctx.fillText(`doğrula: ${d.host}/s/${d.code}`, cx, y + h - 80);
+  ctx.fillText(fitText(ctx, `doğrula: ${d.host}/s/${d.code}`, w - 180, 30, 600, MONO), cx, y + h - 80);
   return canvas;
 }
 
@@ -166,7 +232,7 @@ function toBlob(canvas) {
   return new Promise((res) => canvas.toBlob(res, 'image/png'));
 }
 
-const dl = $('#dl-png');
+const dl = typeof document === 'undefined' ? null : $('#dl-png');
 if (dl) {
   dl.addEventListener('click', async () => {
     const canvas = drawCard(document.createElement('canvas'));
@@ -177,8 +243,9 @@ if (dl) {
       try {
         await navigator.share({ files: [file], title: `%${d.percent} uyum`, text: d.url });
         return;
-      } catch {
-        // fall back to download
+      } catch (e) {
+        // closing the share sheet is a "no": no download, no "indirildi". other errors fall back to download.
+        if (e && e.name === 'AbortError') return;
       }
     }
     const url = URL.createObjectURL(blob);
@@ -227,7 +294,7 @@ function shareText(kind, line) {
   return `${line || w.entry}\n${who}: ${score}\n${d.url}`;
 }
 
-const entry = $('#copy-entry');
+const entry = typeof document === 'undefined' ? null : $('#copy-entry');
 if (entry) {
   entry.addEventListener('click', () => {
     let kind = 'entry';
@@ -293,8 +360,8 @@ if (entry) {
 // ---------------------------------------------------------------------------
 // card revoke / new link (solver only; keyed by attempt id, so it works without a code)
 
-const revokeBtn = $('#card-revoke');
-const newBtn = $('#card-new');
+const revokeBtn = typeof document === 'undefined' ? null : $('#card-revoke');
+const newBtn = typeof document === 'undefined' ? null : $('#card-new');
 if (revokeBtn && d.attemptId) {
   revokeBtn.addEventListener('click', async () => {
     const ok = await confirmBox('kartı kaldır', 'bu link artık açılmayacak. ekran görüntüsünü gören biri doğrulamak isterse "böyle bir sonuç yok" görür. emin misin?', 'kaldır', true);

@@ -2837,3 +2837,23 @@ textarea::placeholder {
     transform: none;
   }
 }
+
+/* solve fixes */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0.5rem;
+}
+.pager-next {
+  margin-left: auto;
+}
+.pager-at {
+  flex: 1 1 auto;
+  text-align: center;
+}
+.solved-cut {
+  margin: 0.75rem 0 0;
+}

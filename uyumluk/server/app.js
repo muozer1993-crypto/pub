@@ -255,7 +255,13 @@ export function createApp(cfg) {
     page(ctx, P.resultPage(ctx, { a, rank, viewer, settings, mutual, v, backUrl: own ? `${cfg.publicUrl}/t/${own.slug}` : null }));
   });
 
-  router.get('/kesfet', (ctx) => page(ctx, P.explorePage(ctx, { items: quizzes.listed(60) })));
+  router.get('/kesfet', (ctx) => {
+    // ?sayfa=N, 30 per page; one extra row tells whether an older page exists
+    const n = /^\d{1,5}$/.test(String(ctx.query.sayfa || '')) ? Number(ctx.query.sayfa) : 1;
+    const pageNo = n >= 1 ? n : 1;
+    const rows = quizzes.listed(P.EXPLORE_PER_PAGE + 1, (pageNo - 1) * P.EXPLORE_PER_PAGE);
+    page(ctx, P.explorePage(ctx, { items: rows.slice(0, P.EXPLORE_PER_PAGE), pageNo, hasMore: rows.length > P.EXPLORE_PER_PAGE }));
+  });
 
   router.get('/u/:nick', (ctx) => {
     const nick = normalizeNick(ctx.params.nick);
