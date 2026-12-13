@@ -178,7 +178,10 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
     const armedAt = performance.now() + 700;
     const progress = h('div', { class: 'pq-progress' }, h('i'));
     progress.firstChild.style.width = `${Math.round((s.index / s.total) * 100)}%`;
-    const go = h('button', { class: 'btn btn-lg pq-ready-go', type: 'button' }, 'hazırım, saati başlat');
+    const go = h('button', { class: 'btn btn-lg pq-ready-go', type: 'button', disabled: true }, 'hazırım, saati başlat');
+    setTimeout(() => {
+      if (!submitting) go.disabled = false;
+    }, armedAt - performance.now());
     const start = async () => {
       if (submitting || performance.now() < armedAt) return;
       submitting = true;
