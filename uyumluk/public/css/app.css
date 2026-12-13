@@ -12,17 +12,23 @@
   --line: #e3ded7;
   --line2: #d2ccc3;
   --soft: #faf8f5;
-  --accent: #e03a5c;
+  --accent: #d1294f;
   --accent-ink: #ffffff;
+  /* filled buttons and text on gradients: white text needs >= 4.5:1 (WCAG AA) */
+  --btn: var(--accent);
+  --btn-danger: var(--bad);
+  --grad-strong: linear-gradient(135deg, #d1294f, #6d3fd8);
+  --grad-text: var(--grad-strong);
+  --focus-ring: #6d3fd8;
   --link: #b5174a;
-  --ok: #138a52;
+  --ok: #0f7a48;
   --ok-bg: #e5f6ed;
   --warn: #a25b00;
   --warn-bg: #fff3dc;
   --bad: #c42335;
   --bad-bg: #fde7ea;
   --info-bg: #ecebff;
-  --focus: 0 0 0 3px rgba(139, 92, 246, 0.45);
+  --focus: 0 0 0 3px var(--focus-ring);
   --shadow: 0 1px 2px rgba(30, 20, 40, 0.06), 0 6px 24px rgba(30, 20, 40, 0.06);
   --shadow-lg: 0 10px 40px rgba(30, 20, 40, 0.18);
   --r: 14px;
@@ -43,6 +49,10 @@
     --line2: #433c4c;
     --soft: #252129;
     --accent: #ff5577;
+    --btn: #d6335a;
+    --btn-danger: #c42335;
+    --grad-text: var(--grad);
+    --focus-ring: #b69cff;
     --link: #ff8aa5;
     --ok: #4ad295;
     --ok-bg: #173327;
@@ -142,8 +152,8 @@ button:disabled {
   cursor: not-allowed;
 }
 :focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 ::selection {
   background: rgba(255, 77, 109, 0.25);
@@ -171,7 +181,7 @@ button:disabled {
   color: var(--bad) !important;
 }
 .grad {
-  background: var(--grad);
+  background: var(--grad-text);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -184,10 +194,13 @@ button:disabled {
 .skip:focus {
   left: 8px;
   top: 8px;
-  z-index: 100;
+  z-index: 300;
   background: var(--card);
-  padding: 8px 12px;
+  color: var(--ink);
+  font-weight: 650;
+  padding: 10px 14px;
   border-radius: var(--r-sm);
+  box-shadow: var(--shadow-lg);
 }
 .sr-copy {
   position: fixed;
@@ -241,6 +254,9 @@ button:disabled {
 .logo {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  min-width: 40px;
   gap: 8px;
   font-weight: 800;
   font-size: 1.15rem;
@@ -270,6 +286,9 @@ button:disabled {
   }
 }
 .nav a:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   color: var(--ink2);
   text-decoration: none;
   padding: 6px 9px;
@@ -326,7 +345,7 @@ button:disabled {
 /* --------------------------------------------------------------- buttons */
 
 .btn {
-  --b: var(--accent);
+  --b: var(--btn);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -373,10 +392,10 @@ button:disabled {
 }
 }
 .btn-danger {
-  --b: var(--bad);
+  --b: var(--btn-danger);
 }
 .btn-sm {
-  min-height: 34px;
+  min-height: 40px;
   padding: 5px 12px;
   font-size: 0.88rem;
 }
@@ -411,8 +430,8 @@ button:disabled {
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  min-width: 34px;
-  height: 34px;
+  min-width: 40px;
+  height: 40px;
   padding: 0 6px;
   border: 1px solid transparent;
   background: transparent;
@@ -568,7 +587,7 @@ details.sub[open] > summary {
   color: var(--bad);
 }
 .chip-match {
-  background: var(--grad);
+  background: var(--grad-strong);
   color: #fff;
 }
 .chip-btn {
@@ -704,6 +723,7 @@ textarea::placeholder {
   border: 0;
   background: transparent;
   color: var(--ink2);
+  min-height: 40px;
   padding: 7px 12px;
   border-radius: 9px;
   font-size: 0.9rem;
@@ -798,7 +818,7 @@ textarea::placeholder {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 34px;
+  height: 40px;
   background: transparent;
   touch-action: pan-y;
   margin: 6px 0;
@@ -1022,7 +1042,7 @@ textarea::placeholder {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: var(--grad);
+  background: var(--grad-strong);
   color: #fff;
   font-weight: 800;
   margin-bottom: 8px;
@@ -1039,7 +1059,7 @@ textarea::placeholder {
   border-radius: 22px;
   color: #fff;
   text-align: center;
-  background: radial-gradient(120% 80% at 100% 0%, rgba(255, 255, 255, 0.18), transparent 60%), linear-gradient(150deg, #ff4d6d 0%, #d93c8c 45%, #7c4dff 100%);
+  background: radial-gradient(120% 80% at 100% 0%, rgba(255, 255, 255, 0.08), transparent 60%), linear-gradient(150deg, #cf2650 0%, #b02a73 45%, #6236e0 100%);
   box-shadow: 0 18px 50px rgba(124, 77, 255, 0.35);
   overflow: hidden;
   display: grid;
@@ -1096,17 +1116,17 @@ textarea::placeholder {
   letter-spacing: -0.02em;
 }
 .rcard .bkz {
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.95);
   font-size: 0.92rem;
 }
 .rcard-line {
   margin: 0;
   font-style: italic;
-  opacity: 0.92;
+  opacity: 0.97;
 }
 .rcard-meta {
   font-size: 0.88rem;
-  opacity: 0.9;
+  opacity: 0.95;
 }
 .rcard-deal,
 .rcard-mutual {
@@ -1120,7 +1140,7 @@ textarea::placeholder {
   margin-top: 8px;
   font-size: 0.75rem;
   font-family: var(--mono);
-  opacity: 0.85;
+  opacity: 0.95;
 }
 .rcard-demo {
   transform: rotate(2deg);
@@ -1935,8 +1955,8 @@ textarea::placeholder {
 .b-back {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 1px solid var(--line2);
   color: var(--ink);
@@ -2483,7 +2503,7 @@ textarea::placeholder {
   font-weight: 900;
   margin: 0;
   letter-spacing: -0.04em;
-  background: var(--grad);
+  background: var(--grad-text);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -2559,3 +2579,27 @@ textarea::placeholder {
 
 
 /* @@slot:a11y */
+
+/* forced colors (windows high contrast): keep focus and buttons visible */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 3px solid Highlight;
+  }
+  .btn,
+  .seg-btn,
+  .icon-btn {
+    border: 1px solid ButtonText;
+  }
+}
+/* reduced motion: no press nudge, no spinner spin, no smooth scrolling */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .btn:active {
+    transform: none;
+  }
+  .toast {
+    transform: none;
+  }
+}

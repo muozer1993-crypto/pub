@@ -24,7 +24,9 @@ export function layout(ctx, opts) {
 <title>${title}</title>
 <meta name="description" content="${desc}">
 <meta name="csrf" content="${ctx.csrf || ''}">
-<meta name="theme-color" content="#ff4d6d">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141218" media="(prefers-color-scheme: dark)">
 ${opts.noindex ? raw('<meta name="robots" content="noindex, nofollow">') : ''}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${cfg.appName}">
@@ -42,13 +44,13 @@ ${opts.noindex ? raw('<meta name="robots" content="noindex, nofollow">') : ''}
   <div class="top-in">
     <a class="logo" href="/" aria-label="${cfg.appName} ana sayfa">${logoMark()}<span>${cfg.appName}</span></a>
     <nav class="nav" aria-label="ana menü">
-      <a href="/kesfet" class="${ctx.path === '/kesfet' ? 'on' : ''}">keşfet</a>
-      <a href="/nasil" class="${ctx.path === '/nasil' ? 'on' : ''}">nasıl?</a>
+      <a href="/kesfet" class="${ctx.path === '/kesfet' ? 'on' : ''}"${current(ctx.path === '/kesfet')}>keşfet</a>
+      <a href="/nasil" class="${ctx.path === '/nasil' ? 'on' : ''}"${current(ctx.path === '/nasil')}>nasıl?</a>
       ${user && ctx.isAdmin ? html`<a href="/admin">admin</a>` : ''}
       ${
         user
-          ? html`<a href="/panel" class="nav-me ${ctx.path.startsWith('/panel') ? 'on' : ''}" title="panelim">@${user.nick}</a>`
-          : html`<a href="/giris" class="${ctx.path === '/giris' ? 'on' : ''}">giriş</a><a href="/kayit" class="btn btn-sm">kayıt ol</a>`
+          ? html`<a href="/panel" class="nav-me ${ctx.path.startsWith('/panel') ? 'on' : ''}" title="panelim" aria-label="panelim: @${user.nick}"${current(ctx.path === '/panel')}>@${user.nick}</a>`
+          : html`<a href="/giris" class="${ctx.path === '/giris' ? 'on' : ''}"${current(ctx.path === '/giris')}>giriş</a><a href="/kayit" class="btn btn-sm"${current(ctx.path === '/kayit')}>kayıt ol</a>`
       }
     </nav>
   </div>
@@ -70,6 +72,9 @@ ${opts.script ? html`<script type="module" src="${asset(`js/${opts.script}.js`)}
 </body>
 </html>`;
 }
+
+/** aria-current for the nav link of the page being shown. */
+const current = (on) => (on ? raw(' aria-current="page"') : '');
 
 export function logoMark() {
   return raw(
