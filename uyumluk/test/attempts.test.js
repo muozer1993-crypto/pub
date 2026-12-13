@@ -2,7 +2,7 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startApp, register, login, publishQuiz, sampleQuiz, solve, answerFor, keysDeep, SECRET_KEYS } from './_helpers.js';
+import { startApp, register, login, publishQuiz, sampleQuiz, solve, answerFor, current, keysDeep, SECRET_KEYS } from './_helpers.js';
 import { scoreQuiz } from '../shared/scoring.js';
 import { TIME_GRACE_MS } from '../shared/vibes.js';
 
@@ -32,7 +32,7 @@ test('the solver never receives scoring data', async () => {
     assert.doesNotMatch(h, /gizli-mesaj-xyz/, 'secret text stays on the server');
     assert.doesNotMatch(h, /"vibe"|"importance"|"ideal"/);
   }
-  let st = (await c.get(`/api/attempts/${s.json.id}`)).json;
+  let st = await current(c, s.json.id);
   const seenTypes = new Set();
   while (st.status === 'active') {
     const raw = JSON.stringify(st);
@@ -42,6 +42,10 @@ test('the solver never receives scoring data', async () => {
     seenTypes.add(st.question.type);
     t.tick(1000);
     st = (await c.post(`/api/attempts/${s.json.id}/answer`, { qid: st.question.id, value: answerFor(st.question) })).json;
+    if (st.status === 'active' && st.pending) {
+      for (const k of SECRET_KEYS) assert.ok(!keysDeep(st).has(k), `"${k}" leaked in the pending state`);
+      st = await current(c, s.json.id);
+    }
   }
   assert.deepEqual([...seenTypes].sort(), ['multi', 'number', 'rank', 'single', 'text']);
   assert.equal(st.status, 'done');
@@ -160,10 +164,11 @@ test('timers run on the server', async () => {
   await register(t, c, 'saatci');
   const s = await c.post('/api/attempts', { slug: quiz.slug });
   const id = s.json.id;
-  let st = (await c.get(`/api/attempts/${id}`)).json;
+  let st = await current(c, id);
   while (st.question.type !== 'text') {
     t.tick(1000);
     st = (await c.post(`/api/attempts/${id}/answer`, { qid: st.question.id, value: answerFor(st.question) })).json;
+    if (st.pending) st = await current(c, id);
   }
   assert.equal(st.limitMs, 20000);
   assert.equal(st.remainingMs, 20000);
@@ -190,21 +195,22 @@ test('a timed question that is left open expires by itself', async () => {
   timed.questions.forEach((q) => (q.timeLimit = 10));
   const q2 = await publishQuiz(owner, timed);
   const s = await c.post('/api/attempts', { slug: q2.slug });
-  const first = (await c.get(`/api/attempts/${s.json.id}`)).json;
+  const first = await current(c, s.json.id);
   assert.equal(first.index, 0);
   t.tick(10000 + TIME_GRACE_MS + 1);
   const next = (await c.get(`/api/attempts/${s.json.id}`)).json;
   assert.equal(next.index, 1, 'the expired question was closed on the server');
   assert.equal(JSON.parse(row(s.json.id).answers)[first.question.id].to, 1);
-  // a question's clock only starts when it is shown: a long break costs the open question, not the unseen ones
+  assert.ok(next.pending && !next.question, 'the next timed question waits for "hazırım"');
+  // a question's clock only starts when the solver is ready: a long break costs the open question, not the unseen ones
   t.tick(10 * 60e3);
-  const third = (await c.get(`/api/attempts/${s.json.id}`)).json;
-  assert.equal(third.index, 2);
+  const third = await current(c, s.json.id);
+  assert.equal(third.index, 1);
   assert.equal(third.remainingMs, 10000);
   let st = third;
   while (st.status === 'active') {
     t.tick(10000 + TIME_GRACE_MS + 1);
-    st = (await c.get(`/api/attempts/${s.json.id}`)).json;
+    st = await current(c, s.json.id);
   }
   const r = row(s.json.id);
   assert.ok(Object.values(JSON.parse(r.answers)).every((x) => x.to === 1));
@@ -217,12 +223,13 @@ test('option order is shuffled per attempt; ranks never start in the ideal order
     const c = t.client();
     await register(t, c, `karistir${i}`);
     const s = await c.post('/api/attempts', { slug: quiz.slug });
-    let st = (await c.get(`/api/attempts/${s.json.id}`)).json;
+    let st = await current(c, s.json.id);
     while (st.status === 'active') {
       if (st.question.type === 'multi') orders.add(st.question.options.map((o) => o.label).join('|'));
       if (st.question.type === 'rank') assert.notDeepEqual(st.question.options.map((o) => o.label), ['dürüstlük', 'mizah', 'para']);
       t.tick(1000);
       st = (await c.post(`/api/attempts/${s.json.id}/answer`, { qid: st.question.id, value: answerFor(st.question) })).json;
+      if (st.status === 'active' && st.pending) st = await current(c, s.json.id);
     }
   }
   assert.ok(orders.size > 1, 'different solvers see different option orders');
@@ -275,6 +282,7 @@ test('editing a published quiz never changes running or finished attempts', asyn
     assert.doesNotMatch(st.question.prompt, /v2/, 'the running attempt stays on v1');
     t.tick(1000);
     st = (await c.post(`/api/attempts/${s.json.id}/answer`, { qid: st.question.id, value: answerFor(st.question) })).json;
+    if (st.status === 'active' && st.pending) st = await current(c, s.json.id);
   }
   assert.equal(row(s.json.id).version_id, v1);
 

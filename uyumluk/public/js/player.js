@@ -9,6 +9,7 @@ import { TIME_GRACE_MS } from '/shared/vibes.js';
 export function serverAdapter(attemptId) {
   return {
     state: () => api('GET', `/api/attempts/${attemptId}`),
+    ready: (index) => api('POST', `/api/attempts/${attemptId}/ready`, { index }),
     answer: (qid, value, blur) => api('POST', `/api/attempts/${attemptId}/answer`, { qid, value, blur }),
   };
 }
@@ -35,12 +36,19 @@ export function localAdapter(quiz) {
     settle();
     if (cur >= order.length) return { status: 'done', local: true, result: scoreQuiz(quiz, answers), answers };
     const q = byId.get(order[cur]);
+    // like the server: a timed question waits for "hazırım" before its clock starts
+    if (!servedAt && q.timeLimit) return { status: 'active', index: cur, total: order.length, pending: { timeLimit: q.timeLimit } };
     if (!servedAt) servedAt = now();
     const limitMs = q.timeLimit * 1000;
     return { status: 'active', index: cur, total: order.length, question: publicQuestion(q, seed), limitMs, remainingMs: limitMs ? Math.max(0, limitMs - (now() - servedAt)) : 0 };
   };
   return {
     async state() {
+      return st();
+    },
+    async ready(index) {
+      settle();
+      if (cur < order.length && !servedAt && (index === undefined || index === cur)) servedAt = now();
       return st();
     },
     async answer(qid, value) {
@@ -61,6 +69,13 @@ export function localAdapter(quiz) {
     },
   };
 }
+
+// shown when the server says the clock had already run out
+const LATE = [
+  'süre bitti. düşünürken hayat geçti gitti.',
+  'süre doldu. o soru boş geçti, (bkz: geçmiş olsun).',
+  'saat seni beklemedi. o soru boş sayıldı, hayat devam ediyor.',
+];
 
 const THINKING = [
   'cevaplar toplanıyor…',
@@ -119,8 +134,9 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
     stopTimer();
     st = next;
     blur = 0;
-    if (next.late) toast('süre dolmuştu, o soru boş sayıldı', 'error');
+    if (next.late) toast(LATE[Math.floor(Math.random() * LATE.length)], 'error');
     if (next.status === 'done') return finish(next);
+    if (next.pending) return renderPending(next);
     render(next);
   }
 
@@ -149,6 +165,54 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
       submitting = false;
       root.classList.remove('is-sending');
     }
+  }
+
+  /** The "hazırım" step: announce the time limit, start the clock only on a tap. */
+  function renderPending(s) {
+    clear(root);
+    getValue = () => null;
+    ready = () => false;
+    lockBtn = null;
+    const secs = s.pending.timeLimit;
+    // a double tap on "kilitle" must not land on this button and start the clock unseen
+    const armedAt = performance.now() + 700;
+    const progress = h('div', { class: 'pq-progress' }, h('i'));
+    progress.firstChild.style.width = `${Math.round((s.index / s.total) * 100)}%`;
+    const go = h('button', { class: 'btn btn-lg pq-ready-go', type: 'button', disabled: true }, 'hazırım, saati başlat');
+    setTimeout(() => {
+      if (!submitting) go.disabled = false;
+    }, armedAt - performance.now());
+    const start = async () => {
+      if (submitting || performance.now() < armedAt) return;
+      submitting = true;
+      go.disabled = true;
+      root.classList.add('is-sending');
+      try {
+        show(await adapter.ready(s.index));
+      } catch (err) {
+        if (err.status === 409) await load();
+        else fail(err);
+      } finally {
+        submitting = false;
+        root.classList.remove('is-sending');
+      }
+    };
+    go.addEventListener('click', start);
+    keyHandler = (e) => e.key === 'Enter' && !e.repeat && e.target !== go && start();
+    const title = h('h2', { class: 'pq-prompt pq-ready-title', tabindex: '-1', text: `sıradaki soru süreli: ${secs} saniye.` });
+    const card = h(
+      'div',
+      { class: 'pcard pcard-ready' },
+      h('div', { class: 'pq-top' }, h('span', { class: 'pq-count', text: `${s.index + 1} / ${s.total}` }), progress),
+      h('div', { class: 'pq-ready-clock', 'aria-hidden': 'true' }, h('span', { text: String(secs) }), h('small', { text: 'sn' })),
+      title,
+      h('p', { class: 'pq-ready-text', text: 'hazır olunca bas, saat o zaman başlar.' }),
+      h('div', { class: 'pq-actions pq-ready-actions' }, go),
+      h('p', { class: 'pq-foot small muted', text: 'soruyu görmeden saat işlemez. sayfayı yenilesen de başlamaz. (bkz: adalet mülkün temelidir)' }),
+    );
+    root.appendChild(card);
+    title.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   function render(s) {
@@ -184,15 +248,24 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
   }
 
   function timerEl(s) {
-    const bar = h('i');
-    const num = h('span', { class: 'pq-timer-n' });
-    const el = h('div', { class: 'pq-timer', role: 'timer' }, bar, num);
+    const bar = h('i', { 'aria-hidden': 'true' });
+    const num = h('span', { class: 'pq-timer-n', 'aria-hidden': 'true' });
+    // screen readers hear the time sparingly: once at 10 s and once at 5 s, not every second
+    const live = h('span', { class: 'pq-sr', 'aria-live': 'polite', 'aria-atomic': 'true' });
+    const el = h('div', { class: 'pq-timer', role: 'timer', 'aria-label': `süre: ${Math.round(s.limitMs / 1000)} saniye` }, bar, num, live);
     const deadline = performance.now() + s.remainingMs;
+    const said = new Set([10, 5].filter((x) => s.remainingMs <= x * 1000));
     const tick = () => {
       const left = Math.max(0, deadline - performance.now());
       bar.style.width = `${(left / s.limitMs) * 100}%`;
       num.textContent = `${Math.ceil(left / 1000)}`;
       el.classList.toggle('is-low', left < 5000);
+      for (const x of [10, 5]) {
+        if (left > 0 && left <= x * 1000 && !said.has(x)) {
+          said.add(x);
+          live.textContent = `${x} saniye kaldı`;
+        }
+      }
       if (left <= 0) {
         timer = null;
         submit(ready() ? getValue() : null);
