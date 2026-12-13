@@ -72,7 +72,7 @@ Ekşi'nin resmi bir API'si yok ve site Cloudflare arkasında. Sunucudan gelen is
 | `EKSI_BASE_URLS` | `https://eksisozluk.com` | virgülle birden fazla adres (alternatif domain) |
 | `EKSI_USER_AGENT`, `EKSI_TIMEOUT_MS`, `EKSI_MIN_GAP_MS` | | ekşi istekleri: kimlik, zaman aşımı (10 sn), iki istek arası bekleme (1,5 sn) |
 | `ADMIN_NICKS` | | virgülle admin nickleri (bu nickler de doğrulamadan geçer) |
-| `TRUST_PROXY` | kapalı | ters proxy arkasındaysa `1` (gerçek IP için `X-Forwarded-For`) |
+| `TRUST_PROXY` | kapalı | önündeki güvenilen ters proxy sayısı: `1` (ya da `true`) tek proxy, `N` arka arkaya N proxy. gerçek IP `X-Forwarded-For`'un sağından N. kayıttan alınır; soldakileri istemci kendi yazabildiği için hiç kullanılmaz. kapalıyken bağlantının adresi geçerlidir |
 | `MAX_QUIZZES_PER_USER` | `12` | kişi başı test sınırı |
 | `APP_NAME` | `uyumluk` | site adı |
 
@@ -82,6 +82,8 @@ Ekşi'nin resmi bir API'si yok ve site Cloudflare arkasında. Sunucudan gelen is
 NODE_ENV=production PUBLIC_URL=https://uyumluk.example TRUST_PROXY=1 \
 DATA_DIR=/var/lib/uyumluk ADMIN_NICKS=benim-nickim npm start
 ```
+
+Proxy, istemcinin adresini `X-Forwarded-For`'un sonuna eklemeli (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, Caddy ve çoğu PaaS bunu kendiliğinden yapar) ve uygulamanın portu dışarıdan doğrudan erişilemez olmalı; yoksa herkes IP'sini kendisi yazar ve hız sınırları işe yaramaz.
 
 ## Yönetim komutları
 

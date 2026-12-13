@@ -2,25 +2,63 @@
 
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
+import { HttpError } from './http.js';
 
-const scrypt = promisify(crypto.scrypt);
+const scryptAsync = promisify(crypto.scrypt);
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+
+/**
+ * Counting semaphore with a bounded wait queue. run() rejects with a 503 once
+ * `max` jobs are running and `maxQueue` more are waiting, so a burst sheds load
+ * instead of making everyone wait behind it.
+ */
+export class Semaphore {
+  constructor(max, maxQueue) {
+    this.max = Math.max(1, max);
+    this.maxQueue = Math.max(0, maxQueue);
+    this.active = 0;
+    this.queue = [];
+  }
+
+  async run(fn) {
+    if (this.active >= this.max) {
+      if (this.queue.length >= this.maxQueue) {
+        throw new HttpError(503, 'şu an çok yoğunuz, birkaç saniye sonra tekrar dene', { retryAfter: 2 });
+      }
+      await new Promise((resolve) => this.queue.push(resolve));
+    } else {
+      this.active++;
+    }
+    try {
+      return await fn();
+    } finally {
+      const next = this.queue.shift();
+      if (next) next(); // the slot passes straight to the next waiter
+      else this.active--;
+    }
+  }
+}
+
+// scrypt runs on the libuv threadpool: never more in flight than it has threads
+const POOL = Math.max(1, Math.floor(Number(process.env.UV_THREADPOOL_SIZE)) || 4);
+export const scryptGate = new Semaphore(POOL, POOL * 4);
+const scrypt = (pw, salt, len) => scryptGate.run(() => scryptAsync(pw, salt, len, SCRYPT));
 
 export async function hashPassword(pw) {
   const salt = crypto.randomBytes(16);
-  const key = await scrypt(String(pw).normalize('NFKC'), salt, 32, SCRYPT);
+  const key = await scrypt(String(pw).normalize('NFKC'), salt, 32);
   return `s1$${salt.toString('base64')}$${key.toString('base64')}`;
 }
 
 export async function verifyPassword(pw, stored) {
   if (typeof stored !== 'string' || !stored.startsWith('s1$')) {
     // constant-ish time even for unknown users
-    await scrypt('x', 'saltsaltsaltsalt', 32, SCRYPT);
+    await scrypt('x', 'saltsaltsaltsalt', 32);
     return false;
   }
   const [, saltB64, keyB64] = stored.split('$');
   const want = Buffer.from(keyB64, 'base64');
-  const got = await scrypt(String(pw).normalize('NFKC'), Buffer.from(saltB64, 'base64'), want.length, SCRYPT);
+  const got = await scrypt(String(pw).normalize('NFKC'), Buffer.from(saltB64, 'base64'), want.length);
   return want.length === got.length && crypto.timingSafeEqual(want, got);
 }
 
@@ -124,28 +162,65 @@ export function csrfToken(secret, binding) {
 // ---------------------------------------------------------------------------
 // rate limiting (in memory, per process)
 
+const KEY_MAX = 128;
+
 export class RateLimiter {
-  constructor(now = () => Date.now()) {
+  constructor(now = () => Date.now(), { maxKeys = 50_000 } = {}) {
     this.now = now;
+    this.maxKeys = maxKeys;
     this.hits = new Map();
     this.lastSweep = this.now();
   }
 
-  /** true if allowed. Fixed window of windowMs with at most `limit` hits per key. */
-  allow(key, limit, windowMs) {
+  /** Keys have a fixed maximum size: longer ones (a nick from a request body, say) are hashed. */
+  static key(key) {
+    const k = String(key);
+    return k.length <= KEY_MAX ? k : `#${crypto.createHash('sha256').update(k).digest('base64url')}`;
+  }
+
+  /** Count one hit for key in a fixed window of windowMs; returns the count so far. */
+  hit(key, windowMs) {
     const t = this.now();
     if (t - this.lastSweep > 60_000) this.sweep(t);
-    let e = this.hits.get(key);
+    const k = RateLimiter.key(key);
+    let e = this.hits.get(k);
     if (!e || t >= e.reset) {
       e = { count: 0, reset: t + windowMs };
-      this.hits.set(key, e);
+      this.hits.delete(k); // re-insert: the map stays ordered oldest window first
+      this.hits.set(k, e);
+      // bounded memory even when keys are attacker-chosen: drop the oldest windows
+      for (const old of this.hits.keys()) {
+        if (this.hits.size <= this.maxKeys) break;
+        this.hits.delete(old);
+      }
     }
     e.count++;
-    return e.count <= limit;
+    return e.count;
+  }
+
+  /** true if allowed. Fixed window of windowMs with at most `limit` hits per key. */
+  allow(key, limit, windowMs) {
+    return this.hit(key, windowMs) <= limit;
+  }
+
+  /** Hits counted for key in its current window (0 if none). */
+  count(key) {
+    const e = this.hits.get(RateLimiter.key(key));
+    return e && this.now() < e.reset ? e.count : 0;
+  }
+
+  /** Take one hit back (a reserved attempt that turned out not to count). */
+  undo(key) {
+    const e = this.hits.get(RateLimiter.key(key));
+    if (e && e.count > 0) e.count--;
+  }
+
+  clear(key) {
+    this.hits.delete(RateLimiter.key(key));
   }
 
   retryAfter(key) {
-    const e = this.hits.get(key);
+    const e = this.hits.get(RateLimiter.key(key));
     return e ? Math.max(1, Math.ceil((e.reset - this.now()) / 1000)) : 1;
   }
 

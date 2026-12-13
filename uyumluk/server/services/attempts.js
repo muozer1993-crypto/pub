@@ -204,7 +204,9 @@ export function makeAttempts({ cfg, db, quizzes }) {
       return timedOut ? 'late' : 'ok';
     });
     const s = state(id, user);
-    return outcome === 'late' ? { ...s, late: true } : s;
+    if (outcome === 'late') return { ...s, late: true };
+    // an earlier copy of this answer already closed the question: the first value stands
+    return outcome === 'dup' ? { ...s, dup: true } : s;
   }
 
   // -------------------------------------------------------------------------

@@ -80,12 +80,14 @@ export function makeAuth({ cfg, db }) {
     return u;
   }
 
-  async function changePassword(user, oldPw, newPw) {
+  /** New password; every other session of the user ends (keepTokenHash is the current one). */
+  async function changePassword(user, oldPw, newPw, keepTokenHash = '') {
     checkPassword(newPw);
     if (!(await verifyPassword(String(oldPw || ''), user.pass_hash))) throw new HttpError(400, 'mevcut şifre yanlış');
     const h = await hashPassword(newPw);
     db.tx(() => {
       db.run('UPDATE users SET pass_hash = ? WHERE id = ?', h, user.id);
+      db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?', user.id, String(keepTokenHash || ''));
     });
   }
 

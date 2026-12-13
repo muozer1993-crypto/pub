@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { ROOT } from './config.js';
 import { openDb } from './db.js';
-import { createRouter, createContext, readBody, staticDir, HttpError } from './http.js';
-import { RateLimiter, safeEqual, isValidNick, normalizeNick } from './security.js';
+import { createRouter, createContext, readBody, staticDir, HttpError, isDbBusy } from './http.js';
+import { RateLimiter, safeEqual, isValidNick, normalizeNick, nickVariants } from './security.js';
 import { makeAuth } from './services/auth.js';
 import { makeVerify, VERIFY_COOKIE } from './services/verify.js';
 import { makeQuizzes } from './services/quizzes.js';
@@ -284,11 +284,41 @@ export function createApp(cfg) {
   // -------------------------------------------------------------------------
   // api: auth & verification
 
+  // Failed logins count against the account, whichever spelling of the nick was
+  // typed, and against the (IP, account) pair. A full account bucket still lets a
+  // correct password through from an IP with no recent failures for it, so
+  // guessing from elsewhere cannot lock the owner out.
+  const LOGIN_FAILS = 6;
+  const LOGIN_WINDOW = 10 * 60e3;
   router.post('/api/auth/login', async (ctx) => {
     const nick = String(ctx.body.nick || '');
     limit(ctx, 'login', 10, 10 * 60e3);
-    limit(ctx, 'login-nick', 6, 10 * 60e3, normalizeNick(nick));
-    const u = await auth.login(nick, ctx.body.password);
+    let acct = null;
+    for (const n of nickVariants(nick)) if ((acct = auth.userByNick(n))) break;
+    const who = acct ? acct.nick_key : normalizeNick(nick);
+    const kAcct = `login-acct:${who}`;
+    const kPair = `login-pair:${ctx.ip}|${who}`;
+    const pairFails = rl.count(kPair);
+    if (pairFails >= LOGIN_FAILS || (pairFails > 0 && rl.count(kAcct) >= LOGIN_FAILS)) {
+      const wait = pairFails >= LOGIN_FAILS ? rl.retryAfter(kPair) : Math.min(rl.retryAfter(kPair), rl.retryAfter(kAcct));
+      throw new HttpError(429, 'çok fazla yanlış deneme, biraz bekle', { retryAfter: wait });
+    }
+    // count the attempt as a failure up front, so parallel guesses see each other,
+    // and take it back unless the password really was wrong
+    rl.hit(kAcct, LOGIN_WINDOW);
+    rl.hit(kPair, LOGIN_WINDOW);
+    let u;
+    try {
+      u = await auth.login(nick, ctx.body.password);
+    } catch (e) {
+      if (!(e instanceof HttpError && e.status === 401)) {
+        rl.undo(kAcct);
+        rl.undo(kPair);
+      }
+      throw e;
+    }
+    rl.undo(kAcct);
+    rl.clear(kPair);
     auth.createSession(ctx, u.id);
     ctx.json(200, { ok: true, next: safeNext(ctx.body.next) });
   });
@@ -301,7 +331,7 @@ export function createApp(cfg) {
   router.post('/api/auth/password', async (ctx) => {
     const u = requireUser(ctx);
     limit(ctx, 'pw', 6, 10 * 60e3, u.id);
-    await auth.changePassword(u, ctx.body.old, ctx.body.new);
+    await auth.changePassword(u, ctx.body.old, ctx.body.new, ctx.session && ctx.session.token_hash);
     ctx.json(200, { ok: true });
   });
 
@@ -567,10 +597,16 @@ export function createApp(cfg) {
   }
 
   function handleError(ctx, e) {
+    if (!(e instanceof HttpError) && isDbBusy(e)) {
+      // another connection holds the write lock: say "try again" instead of a generic 500
+      cfg.log('warn', 'db busy', ctx.req.method, ctx.path);
+      e = new HttpError(503, 'şu an çok yoğunuz, bir saniye sonra tekrar dene', { retryAfter: 1 });
+    }
     const status = e instanceof HttpError ? e.status : 500;
-    if (status >= 500) cfg.log('error', ctx.req.method, ctx.path, e && e.stack ? e.stack : e);
+    const busy = status === 503 && e instanceof HttpError;
+    if (status >= 500 && !busy) cfg.log('error', ctx.req.method, ctx.path, e && e.stack ? e.stack : e);
     if (ctx.sent) return;
-    const msg = status >= 500 ? 'sunucuda bir şeyler ters gitti, birazdan tekrar dene' : e.message;
+    const msg = status >= 500 && !busy ? 'sunucuda bir şeyler ters gitti, birazdan tekrar dene' : e.message;
     const headers = e.extra && e.extra.retryAfter ? { 'Retry-After': String(e.extra.retryAfter) } : {};
     if (ctx.path.startsWith('/api/')) {
       const extra = e instanceof HttpError ? { ...e.extra } : {};
