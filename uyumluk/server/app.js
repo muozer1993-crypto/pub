@@ -465,7 +465,7 @@ export function createApp(cfg) {
     const u = requireUser(ctx);
     limit(ctx, 'report', 30, 60 * 60e3, u.id);
     const r = moderation.report(u, { kind: ctx.body.kind, target: ctx.body.target, reason: ctx.body.reason, note: ctx.body.note });
-    ctx.json(200, { ok: true, unlisted: r.unlisted });
+    ctx.json(200, { ok: r.ok });
   });
 
   router.get('/admin/sikayetler', (ctx) => {
