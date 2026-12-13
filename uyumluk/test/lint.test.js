@@ -273,8 +273,8 @@ test('every warning has a known level and the bank lints without throwing', () =
 });
 
 test('mergeWarnings drops duplicates', () => {
-  const m = mergeWarnings([{ qi: 0, msg: 'a' }, { qi: -1, msg: 'b' }], [{ qi: 0, msg: 'a', code: 'x' }, { qi: 1, msg: 'a' }]);
-  assert.deepEqual(m.map((w) => `${w.qi}${w.msg}`), ['0a', '-1b', '1a']);
+  const m = mergeWarnings([{ qi: 0, msg: 'a' }, { qi: -1, msg: 'b' }, { qi: 2, code: 'flat', msg: 'c' }], [{ qi: 0, msg: 'a', code: 'x' }, { qi: 1, msg: 'a' }, { qi: 2, code: 'flat', msg: 'd' }]);
+  assert.deepEqual(m.map((w) => `${w.qi}${w.msg}`), ['0a', '-1b', '2c', '1a']);
 });
 
 // ---------------------------------------------------------------------------
@@ -297,7 +297,7 @@ test('publishing returns lint warnings with the validation warnings; safety erro
   const ws = p.json.warnings;
   assert.ok(ws.some((w) => w.code === 'sensitive' && w.qi === 5));
   assert.ok(ws.some((w) => w.code === 'flat' && w.qi === 5));
-  assert.ok(ws.some((w) => !w.code && /aynı işaretli/.test(w.msg)));
+  assert.ok(!ws.some((w) => /aynı işaretli/.test(w.msg)), 'the friendlier lint message replaces the plain one');
   assert.equal(new Set(ws.map((w) => `${w.qi}|${w.msg}`)).size, ws.length);
   assert.ok(Number.isInteger(p.json.best) && Number.isInteger(p.json.worst));
 

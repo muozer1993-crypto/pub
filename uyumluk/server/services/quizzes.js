@@ -67,7 +67,7 @@ export function makeQuizzes({ cfg, db }) {
     } catch {
       // lint is advice only: never let it block publishing
     }
-    const warnings = mergeWarnings(v.warnings, lint.warnings);
+    const warnings = mergeWarnings(lint.warnings, v.warnings);
     if (!v.ok) throw new HttpError(422, 'yayınlanamadı: düzeltilecek şeyler var', { errors: v.errors, warnings });
     return db.tx(() => {
       const ts = now();

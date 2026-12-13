@@ -243,15 +243,16 @@ export function lintQuiz(quiz) {
   return { best, worst, warnings };
 }
 
-/** Merge lint warnings into validateQuiz warnings, without duplicates. */
+/** Merge warning lists without duplicates (same question and same message or code; the first wins). */
 export function mergeWarnings(...lists) {
   const seen = new Set();
   const out = [];
   for (const list of lists) {
     for (const w of list || []) {
-      const key = `${w.qi}|${w.msg}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const keys = [`${w.qi}|m:${w.msg}`];
+      if (w.code) keys.push(`${w.qi}|c:${w.code}`);
+      if (keys.some((k) => seen.has(k))) continue;
+      for (const k of keys) seen.add(k);
       out.push(w);
     }
   }

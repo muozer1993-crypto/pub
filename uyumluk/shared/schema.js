@@ -449,7 +449,7 @@ export function validateQuiz(quiz) {
   const errors = [];
   const warnings = [];
   const E = (qi, msg) => errors.push({ qi, msg });
-  const W = (qi, msg) => warnings.push({ qi, msg });
+  const W = (qi, msg, code) => warnings.push(code ? { qi, code, msg } : { qi, msg });
 
   if (Array.from(quiz.title || '').length < 3) E(-1, 'teste bir başlık ver (en az 3 harf)');
   const n = quiz.questions.length;
@@ -474,13 +474,13 @@ export function validateQuiz(quiz) {
       if (q.type !== 'rank' && q.importance > 0) {
         const vibes = q.options.map((o) => o.vibe);
         if (q.type === 'multi') vibes.push(q.noneVibe);
-        if (vibes.every((v) => v === vibes[0])) W(i, 'bütün seçenekler aynı işaretli: bu soru uyumu etkilemez');
+        if (vibes.every((v) => v === vibes[0])) W(i, 'bütün seçenekler aynı işaretli: bu soru uyumu etkilemez', 'flat');
       }
     }
     if (q.type === 'text') {
       if (!q.answers.length) E(i, 'kabul edilen en az bir cevap yaz');
       if (q.match === 'number' && q.answers.some((a) => parseNumberTr(a) === null)) E(i, 'sayı modunda her cevap bir sayı olmalı');
-      if (q.vibeRight === q.vibeWrong && q.importance > 0) W(i, 'bilse de bilmese de aynı puan: bu soru uyumu etkilemez');
+      if (q.vibeRight === q.vibeWrong && q.importance > 0) W(i, 'bilse de bilmese de aynı puan: bu soru uyumu etkilemez', 'flat');
     }
     if (q.type === 'number' && q.importance > 0) {
       if (q.ideal[0] <= q.min && q.ideal[1] >= q.max) W(i, 'ideal aralık her şeyi kapsıyor: bu soru uyumu etkilemez');
