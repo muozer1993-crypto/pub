@@ -1,5 +1,5 @@
 // Result page: PNG export of the result card (drawn on a canvas) and share text.
-import { pageData, toast, copyText, $ } from './lib.js';
+import { pageData, toast, copyText, $, h, api, modal, busy, confirmBox } from './lib.js';
 
 const d = pageData();
 const W = 1080;
@@ -141,10 +141,11 @@ export function drawCard(canvas) {
     ctx.fillText(ln, cx, yy);
     yy += 46;
   }
+  // only what the public card shows: the frozen rank (top half only) and the try marker.
+  // the red-line hint and mutual compatibility are private and never drawn here.
   const extras = [];
-  if (d.rank) extras.push(`${d.rank.total} kişi içinde ${d.rank.rank}.`);
-  if (d.mutual !== null && d.mutual !== undefined) extras.push(`💘 karşılıklı %${d.mutual}`);
-  if (d.deal) extras.push(`⛔ ${d.deal} kırmızı çizgi`);
+  if (d.tryNum > 1) extras.push(`${d.tryNum}. deneme`);
+  if (d.rank) extras.push(`çözdüğü an: ${d.rank.total} kişi içinde ${d.rank.pos}.`);
   if (extras.length) {
     ctx.fillStyle = '#6b6672';
     ctx.font = `500 32px ${FONT}`;
@@ -192,11 +193,136 @@ if (dl) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// share texts: three ekşi-friendly variants. plain nicks (ekşi doesn't link "@nick").
+
+function bandWords(p) {
+  if (p >= 90) return { entry: 'bu kadarını ben de beklemiyordum', spoiler: 'ekran görüntüsü aldım, çerçeveletiyorum', mesaj: 'bu kadar tutması normal değil', back: 'bir de sen benimkini çöz, bakalım tersten de tutuyor mu' };
+  if (p >= 70) return { entry: 'fena değilmişiz', spoiler: 'umduğumdan iyi çıktı', mesaj: 'umut verici', back: 'bir de sen benim testimi çöz, merak ettim' };
+  if (p >= 50) return { entry: 'yazı tura kıvamında bir sonuç', spoiler: 'ne iyi ne kötü, tam ortası', mesaj: 'tam yarı yarıya', back: 'belki tersten daha iyi çıkar, benim testimi de çöz' };
+  if (p >= 30) return { entry: 'olmayınca olmuyormuş', spoiler: 'hiç sormayın', mesaj: 'pek tutmadı', back: 'rövanş hakkı senin, benim testimi de çöz' };
+  return { entry: 'aynı başlıkta durmamamız gerekiyormuş', spoiler: 'beklenen son', mesaj: 'felaket çıktı', back: 'bari sen de benimkini çöz de ödeşelim' };
+}
+
+function shareText(kind, line) {
+  const w = bandWords(d.percent);
+  const other = d.viewer === 'owner' ? d.solver || 'biri' : d.owner || 'biri';
+  const score = `%${d.percent} ${d.emoji} ${d.label} (bkz: ${d.bkz})`;
+  if (d.viewer !== 'solver' && d.viewer !== 'owner') {
+    // a bystander: no "I" in the text, just the pair
+    const pair = `${d.solver || 'biri'} × ${d.owner || 'biri'}`;
+    if (kind === 'spoiler') return `${pair}\n--- \`spoiler\` ---\n${score}\n${line || w.spoiler}\n--- \`spoiler\` ---\n${d.url}`;
+    return `${line || 'şuna bakın'}\n${pair}: ${score}\n${d.url}`;
+  }
+  if (kind === 'spoiler') {
+    const head = d.viewer === 'owner' ? `${other} testimi çözdü.` : `${other} testini çözdüm.`;
+    return `${head}\n--- \`spoiler\` ---\n${score}\n${line || w.spoiler}\n--- \`spoiler\` ---\n${d.url}`;
+  }
+  if (kind === 'mesaj') {
+    if (d.viewer === 'owner') return `selam ${other}, testimi çözmüşsün: ${score}. ${w.mesaj}. senin de testin varsa linkini at, ben de çözeyim.\n${d.url}`;
+    const back = d.backUrl ? `${w.back}: ${d.backUrl}` : 'ben de kendi testimi hazırlıyorum, hazır olunca linkini atarım';
+    return `selam ${other}, testini çözdüm: ${score}. ${w.mesaj}. ${back} (bkz: karşılıklı uyum)\nsonucum: ${d.url}`;
+  }
+  const who = d.viewer === 'owner' ? `${other} testimi çözdü` : `${other} testinden`;
+  return `${line || w.entry}\n${who}: ${score}\n${d.url}`;
+}
+
 const entry = $('#copy-entry');
 if (entry) {
-  entry.addEventListener('click', async () => {
-    const who = d.viewer === 'owner' ? `@${d.solver} testimi çözdü` : `@${d.owner || 'biri'} testinden`;
-    const text = `${who}: %${d.percent} ${d.emoji} ${d.label} (bkz: ${d.bkz})\ndoğrula: ${d.url}\n\nsen de çöz: ${d.quizUrl}`;
-    toast((await copyText(text)) ? 'entry metni kopyalandı' : 'kopyalanamadı', 'ok');
+  entry.addEventListener('click', () => {
+    let kind = 'entry';
+    const line = h('input', { class: 'input', type: 'text', maxlength: '200', 'aria-label': 'kendi cümlen', placeholder: 'kendi cümlen (boş bırakırsan ben yazarım)' });
+    const out = h('textarea', { class: 'input share-out', rows: '6', 'aria-label': 'paylaşım metni' });
+    const refresh = () => {
+      out.value = shareText(kind, line.value.trim());
+    };
+    const tabs = h(
+      'div',
+      { class: 'share-tabs', role: 'tablist' },
+      [
+        ['entry', 'entry'],
+        ['spoiler', 'spoiler'],
+        ...(d.viewer === 'solver' || d.viewer === 'owner' ? [['mesaj', 'mesaj']] : []),
+      ].map(([k, label]) =>
+        h(
+          'button',
+          {
+            class: `btn btn-sm btn-ghost share-tab${k === kind ? ' is-on' : ''}`,
+            type: 'button',
+            role: 'tab',
+            'aria-selected': k === kind ? 'true' : 'false',
+            'data-kind': k,
+            onclick: () => {
+              kind = k;
+              for (const b of tabs.querySelectorAll('button')) {
+                b.classList.toggle('is-on', b.dataset.kind === kind);
+                b.setAttribute('aria-selected', b.dataset.kind === kind ? 'true' : 'false');
+              }
+              refresh();
+            },
+          },
+          label,
+        ),
+      ),
+    );
+    line.addEventListener('input', refresh);
+    refresh();
+    const m = modal({
+      title: 'paylaşım metni',
+      body: h('div', { class: 'share-box' }, tabs, h('label', { class: 'small muted' }, 'kendi cümlen'), line, out, h('p', { class: 'small muted' }, 'metni düzenleyebilirsin. ekşi "@nick" bağlamıyor, o yüzden düz nick yazdım. (bkz: ekşi sözlük)')),
+      actions: [
+        h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => m.close() }, 'vazgeç'),
+        h(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            onclick: async () => {
+              const ok = await copyText(out.value);
+              toast(ok ? 'metin kopyalandı' : 'kopyalanamadı', ok ? 'ok' : 'error');
+              if (ok) m.close();
+            },
+          },
+          'kopyala',
+        ),
+      ],
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// card revoke / new link (solver only; keyed by attempt id, so it works without a code)
+
+const revokeBtn = $('#card-revoke');
+const newBtn = $('#card-new');
+if (revokeBtn && d.attemptId) {
+  revokeBtn.addEventListener('click', async () => {
+    const ok = await confirmBox('kartı kaldır', 'bu link artık açılmayacak. ekran görüntüsünü gören biri doğrulamak isterse "böyle bir sonuç yok" görür. emin misin?', 'kaldır', true);
+    if (!ok) return;
+    await busy(revokeBtn, async () => {
+      try {
+        await api('POST', `/api/attempts/${d.attemptId}/card`, { action: 'revoke' });
+        const rc = $('#rcard');
+        if (rc) rc.classList.add('rcard-revoked');
+        revokeBtn.disabled = true;
+        toast('kart kaldırıldı. istersen yeni link alabilirsin.', 'ok');
+        setTimeout(() => location.assign(`/sonucum/${d.attemptId}`), 700);
+      } catch (e) {
+        toast(e.message || 'olmadı', 'error');
+      }
+    });
+  });
+}
+if (newBtn && d.attemptId) {
+  newBtn.addEventListener('click', async () => {
+    await busy(newBtn, async () => {
+      try {
+        const r = await api('POST', `/api/attempts/${d.attemptId}/card`, { action: 'new' });
+        toast('yeni link hazır, eski link artık açılmıyor', 'ok');
+        if (r && r.url) location.href = r.url;
+      } catch (e) {
+        toast(e.message || 'olmadı', 'error');
+      }
+    });
   });
 }

@@ -241,13 +241,17 @@ export function createApp(cfg) {
 
   router.get('/s/:code', (ctx) => {
     const a = attempts.byCode(ctx.params.code);
-    if (!a) throw new HttpError(404, 'böyle bir sonuç yok. ekran görüntüsündeki kod yanlış olabilir, ya da biri photoshop yapmış 👀');
+    if (!a) throw new HttpError(404, 'böyle bir sonuç yok. ekran görüntüsündeki kod yanlış olabilir, sahibi kartı kaldırmış olabilir ya da biri photoshop yapmış 👀');
     const v = quizzes.version(a.version_id);
     const viewer = ctx.user ? (ctx.user.id === a.solver_id ? 'solver' : ctx.user.id === a.owner_id ? 'owner' : 'guest') : 'guest';
     const settings = v ? v.data.settings : sanitizeQuiz({}).settings;
     // mutual = this attempt plus the owner's attempt on the solver's quiz; only the two of them see it
     const mutual = viewer !== 'guest' && a.solver_nick && a.owner_nick ? attempts.mutual(a.owner_id, a.solver_id, a.percent) : null;
-    page(ctx, P.resultPage(ctx, { a, rank: a.hidden ? null : attempts.rank(a), viewer, settings, mutual }));
+    // the rank is the one frozen at finish (rank_pos/rank_total), never recomputed
+    const rank = !a.hidden && a.rank_pos && a.rank_total ? { rank: a.rank_pos, total: a.rank_total } : null;
+    // for the "mesaj" share text: the solver's own open quiz, so the owner can solve back
+    const own = viewer === 'solver' ? db.get("SELECT slug FROM quizzes WHERE owner_id = ? AND status = 'open' AND version_id IS NOT NULL ORDER BY id DESC LIMIT 1", a.solver_id) : null;
+    page(ctx, P.resultPage(ctx, { a, rank, viewer, settings, mutual, v, backUrl: own ? `${cfg.publicUrl}/t/${own.slug}` : null }));
   });
 
   router.get('/kesfet', (ctx) => page(ctx, P.explorePage(ctx, { items: quizzes.listed(60) })));
@@ -453,6 +457,23 @@ export function createApp(cfg) {
   // feature slots: each workstream adds its routes directly below its own marker
 
   // @@slot:result
+  // solver-only way back to a result whose public card was taken down (code = NULL)
+  router.get('/sonucum/:id', (ctx) => {
+    const u = requirePageUser(ctx);
+    if (!u) return;
+    const a = attempts.load(ctx.params.id, u);
+    if (a.status !== 'done' || a.percent === null) throw new HttpError(404, 'çözüm bulunamadı');
+    if (a.code) return ctx.redirect(`/s/${a.code}`);
+    const q = db.get('SELECT title, slug FROM quizzes WHERE id = ?', a.quiz_id);
+    page(ctx, P.revokedCardPage(ctx, { a, quiz: q }));
+  });
+
+  router.post('/api/attempts/:id/card', (ctx) => {
+    const u = requireUser(ctx);
+    limit(ctx, 'acard', 20, 60 * 60e3, u.id);
+    const r = attempts.card(ctx.params.id, u, ctx.body.action);
+    ctx.json(200, { ok: true, code: r.code, url: r.code ? `/s/${r.code}` : null });
+  });
 
 
   // @@slot:moderation
