@@ -174,15 +174,16 @@ export function makeQuizzes({ cfg, db }) {
     return { id: v.id, num: v.num, quizId: v.quiz_id, data: parseQuiz(v.data), createdAt: v.created_at };
   }
 
-  function listed(limit = 60) {
+  function listed(limit = 60, offset = 0) {
     return db.all(
       `SELECT q.slug, q.title, q.updated_at, u.nick AS owner_nick,
               (SELECT COUNT(*) FROM attempts a WHERE a.quiz_id = q.id AND a.status = 'done' AND a.percent IS NOT NULL) AS solves,
               (SELECT data FROM quiz_versions v WHERE v.id = q.version_id) AS data
          FROM quizzes q JOIN users u ON u.id = q.owner_id
         WHERE q.listed = 1 AND q.status = 'open' AND u.deleted_at IS NULL AND u.banned = 0
-        ORDER BY q.updated_at DESC LIMIT ?`,
+        ORDER BY q.updated_at DESC, q.id DESC LIMIT ? OFFSET ?`,
       limit,
+      Math.max(0, Math.floor(Number(offset) || 0)),
     ).map((r) => {
       const d = parseQuiz(r.data);
       return { slug: r.slug, title: r.title, ownerNick: r.owner_nick, solves: r.solves, updatedAt: r.updated_at, questions: d.questions.length, intro: d.intro };

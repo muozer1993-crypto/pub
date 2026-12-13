@@ -77,6 +77,27 @@ const LATE = [
   'saat seni beklemedi. o soru boş sayıldı, hayat devam ediyor.',
 ];
 
+// shown when the server kept the answer that was locked first (a double send, a retry)
+const DUP = 'ilk cevabın kilitlenmişti, o sayıldı';
+
+// Enter on a focused control (an option, a chip, a rank arrow, a link, a button) belongs
+// to that control: its own click runs and the shortcut stays out of it. Otherwise the
+// answer from before the key press would be locked in a moment before the click lands.
+const CONTROLS = 'button, a[href], select, textarea, summary, [role=button], [role=radio], [role=checkbox], [role=tab], [role=link], [role=option], [role=menuitem]';
+
+/**
+ * Does Enter on this keydown target lock in the answer? Only from the question's own
+ * answer field, or when nothing interactive has focus (the page body, the question card).
+ */
+export function enterSubmits(target, root) {
+  if (!target || !target.tagName) return true;
+  const tag = String(target.tagName).toUpperCase();
+  if (tag === 'BODY' || tag === 'HTML') return true;
+  if (tag === 'INPUT') return !!(root && root.contains(target) && target.closest && target.closest('.pq-input'));
+  if (target.isContentEditable) return false;
+  return !(target.closest && target.closest(CONTROLS));
+}
+
 const THINKING = [
   'cevaplar toplanıyor…',
   'boyuna posuna bakılıyor…',
@@ -96,6 +117,8 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
   let getValue = () => null;
   let ready = () => false;
   let lockBtn = null;
+  // every request gets a number; a response that is not from the latest one is dropped
+  let seq = 0;
 
   const onBlur = () => {
     if (!st || st.status !== 'active' || !st.limitMs) return;
@@ -115,19 +138,29 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
   }
 
   async function load() {
+    const my = ++seq;
     try {
-      show(await adapter.state());
+      const next = await adapter.state();
+      if (my === seq) show(next);
     } catch (err) {
-      fail(err);
+      if (my === seq) fail(err);
     }
   }
 
   function fail(err) {
     stopTimer();
+    // only "tekrar dene" acts from here: no Enter shortcut, no answer to re-send, and
+    // whatever is still in flight is stale
+    seq++;
+    st = null;
+    keyHandler = null;
+    getValue = () => null;
+    ready = () => false;
+    lockBtn = null;
     clear(root);
-    root.appendChild(
-      h('div', { class: 'pcard pcard-msg' }, h('p', { text: err.message || 'bir şeyler ters gitti' }), h('button', { class: 'btn', onclick: load }, 'tekrar dene')),
-    );
+    const retry = h('button', { class: 'btn', type: 'button', onclick: load }, 'tekrar dene');
+    root.appendChild(h('div', { class: 'pcard pcard-msg' }, h('p', { text: (err && err.message) || 'bir şeyler ters gitti' }), retry));
+    retry.focus({ preventScroll: true });
   }
 
   function show(next) {
@@ -135,19 +168,23 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
     st = next;
     blur = 0;
     if (next.late) toast(LATE[Math.floor(Math.random() * LATE.length)], 'error');
+    else if (next.dup) toast(DUP, 'info');
     if (next.status === 'done') return finish(next);
     if (next.pending) return renderPending(next);
     render(next);
   }
 
   async function submit(value) {
-    if (submitting || !st || st.status !== 'active') return;
+    if (submitting || !st || st.status !== 'active' || !st.question) return;
     submitting = true;
+    const my = ++seq;
     if (lockBtn) lockBtn.disabled = true;
     root.classList.add('is-sending');
     try {
-      show(await adapter.answer(st.question.id, value, blur));
+      const next = await adapter.answer(st.question.id, value, blur);
+      if (my === seq) show(next);
     } catch (err) {
+      if (my !== seq) return;
       if (err.status === 409) {
         toast('bu soru kapanmış, devam ediyoruz', 'error');
         await load();
@@ -185,11 +222,14 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
     const start = async () => {
       if (submitting || performance.now() < armedAt) return;
       submitting = true;
+      const my = ++seq;
       go.disabled = true;
       root.classList.add('is-sending');
       try {
-        show(await adapter.ready(s.index));
+        const next = await adapter.ready(s.index);
+        if (my === seq) show(next);
       } catch (err) {
+        if (my !== seq) return;
         if (err.status === 409) await load();
         else fail(err);
       } finally {
@@ -198,7 +238,7 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
       }
     };
     go.addEventListener('click', start);
-    keyHandler = (e) => e.key === 'Enter' && !e.repeat && e.target !== go && start();
+    keyHandler = (e) => e.key === 'Enter' && start();
     const title = h('h2', { class: 'pq-prompt pq-ready-title', tabindex: '-1', text: `sıradaki soru süreli: ${secs} saniye.` });
     const card = h(
       'div',
@@ -493,9 +533,13 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
   let keyHandler = null;
   const onKey = (e) => {
     if (!keyHandler || submitting) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
     const tag = e.target && e.target.tagName;
-    if (tag === 'INPUT' && e.key !== 'Enter') return;
     if (tag === 'TEXTAREA') return;
+    if (e.key === 'Enter') {
+      // a held Enter must not lock in, and a focused control gets its own click instead
+      if (e.repeat || e.isComposing || !enterSubmits(e.target, root)) return;
+    } else if (tag === 'INPUT') return;
     keyHandler(e);
   };
   document.addEventListener('keydown', onKey);

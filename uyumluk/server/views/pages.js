@@ -121,6 +121,9 @@ function statusChip(q) {
   return html`<span class="chip chip-open">yayında</span>`;
 }
 
+// attempts.listForSolver returns at most this many rows
+const SOLVED_SHOWN = 100;
+
 export function panelPage(ctx, { quizzes, solved, recent, mutuals }) {
   const cfg = ctx.cfg;
   const u = ctx.user;
@@ -189,6 +192,7 @@ ${
         )}</ul>`
       : html`<div class="empty"><p>daha kimsenin testini çözmedin. hiç mi merak etmedin? (bkz: <a href="/kesfet">keşfet</a>)</p></div>`
   }
+  ${solved.length >= SOLVED_SHOWN ? html`<p class="muted small solved-cut">burada son ${SOLVED_SHOWN} çözümün görünüyor, daha eskiler listede yok. linkleri hâlâ çalışıyor.</p>` : ''}
 </section>
 
 <section class="card" id="hesap">
@@ -525,8 +529,16 @@ ${
 
 // ---------------------------------------------------------------------------
 
-export function explorePage(ctx, { items }) {
+export const EXPLORE_PER_PAGE = 30;
+
+const explorePageUrl = (n) => (n <= 1 ? '/kesfet' : `/kesfet?sayfa=${n}`);
+
+export function explorePage(ctx, { items, pageNo = 1, hasMore = false }) {
   const cfg = ctx.cfg;
+  const pager =
+    pageNo > 1 || hasMore
+      ? html`<nav class="pager" aria-label="keşfet sayfaları">${pageNo > 1 ? html`<a class="btn btn-ghost pager-prev" rel="prev" href="${explorePageUrl(pageNo - 1)}">← daha yeni testler</a>` : ''}${pageNo > 1 ? html`<span class="muted small pager-at">sayfa ${pageNo}</span>` : ''}${hasMore ? html`<a class="btn btn-ghost pager-next" rel="next" href="${explorePageUrl(pageNo + 1)}">daha eski testler →</a>` : ''}</nav>`
+      : '';
   const body = html`
 <section class="panel-head"><div><h1>keşfet</h1><p class="muted">sahibinin "keşfet'te göster" dediği testler. çoğu test sadece ekşi'deki linkle paylaşılır, burası vitrin.</p></div></section>
 ${
@@ -534,9 +546,12 @@ ${
     ? html`<ul class="cards">${items.map(
         (q) => html`<li class="card qcard"><a class="qcard-title" href="/t/${q.slug}">${q.title}</a><p class="muted small">${nickTag(cfg, q.ownerNick)} · ${q.questions} soru · ${q.solves} çözüm · ${timeAgo(q.updatedAt, cfg.now())}</p>${q.intro ? html`<p class="qcard-intro">${q.intro.slice(0, 160)}${q.intro.length > 160 ? '…' : ''}</p>` : ''}</li>`,
       )}</ul>`
-    : html`<div class="card empty"><p>keşfet bomboş. ya herkes utangaç ya da sen çok erken geldin. (bkz: <a href="/panel/yeni">ilk olmak</a>)</p></div>`
-}`;
-  return layout(ctx, { title: 'keşfet', body });
+    : pageNo > 1
+      ? html`<div class="card empty"><p>bu kadar eskiye gidemedik, burada test kalmamış. (bkz: <a href="/kesfet">keşfet'in başı</a>)</p></div>`
+      : html`<div class="card empty"><p>keşfet bomboş. ya herkes utangaç ya da sen çok erken geldin. (bkz: <a href="/panel/yeni">ilk olmak</a>)</p></div>`
+}
+${pager}`;
+  return layout(ctx, { title: pageNo > 1 ? `keşfet · sayfa ${pageNo}` : 'keşfet', body, noindex: pageNo > 1 && !items.length });
 }
 
 export function profilePage(ctx, { nick, quizzes, verified }) {
