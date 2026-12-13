@@ -84,13 +84,21 @@ export function candidates(q) {
   return out;
 }
 
-// Keep, per distinct (deal, gold, timeout) outcome, only the best and the worst
-// scoring candidate: the total only depends on those, and it keeps lint fast.
+// Keep, per distinct outcome (everything scoreAnswer reports except the score
+// itself: red line, gold, timeout ...), only the best and the worst scoring
+// candidate. The total only depends on those, and it keeps lint fast.
+const outcomeKey = (r) =>
+  Object.keys(r)
+    .filter((k) => k !== 'score' && k !== 'vibe')
+    .sort()
+    .map((k) => `${k}=${JSON.stringify(r[k])}`)
+    .join('&');
+
 function prune(q, list) {
   const groups = new Map();
   for (const rec of list) {
     const r = scoreAnswer(q, rec);
-    const key = `${!!r.deal}:${r.gold || 0}:${!!r.timeout}:${!!r.correct}`;
+    const key = outcomeKey(r);
     const g = groups.get(key);
     if (!g) groups.set(key, { hi: rec, hs: r.score, lo: rec, ls: r.score });
     else {
