@@ -73,8 +73,8 @@ export function localAdapter(quiz) {
 // shown when the server says the clock had already run out
 const LATE = [
   'süre bitti. düşünürken hayat geçti gitti.',
-  'süre doldu. o soru boş geçti, (bkz: geçmiş olsun).',
-  'saat seni beklemedi. o soru boş sayıldı, hayat devam ediyor.',
+  'süre doldu. o soru cevapsız kaldı. (bkz: geçmiş olsun)',
+  'saat seni beklemedi. o soruda en kötü cevabı vermiş sayıldın, hayat devam ediyor.',
 ];
 
 // shown when the server kept the answer that was locked first (a double send, a retry)
@@ -359,7 +359,7 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
     const list = h('div', { class: 'pq-input opts opts-multi', role: 'group' });
     const upd = () => {
       const max = q.maxPicks || q.options.length;
-      counter.textContent = `${sel.size} seçili${q.maxPicks ? ` · en fazla ${q.maxPicks}` : ''}${q.minPicks ? ` · en az ${q.minPicks}` : ''}${!q.minPicks ? ' · hiçbiri de olur' : ''}`;
+      counter.textContent = `${sel.size} seçili${q.maxPicks ? ` · en fazla ${q.maxPicks}` : ''}${q.minPicks ? ` · en az ${q.minPicks}` : ''}${!q.minPicks ? ' · hiç seçmesen de olur' : ''}`;
       for (const b of list.children) {
         const on = sel.has(b.dataset.id);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -498,7 +498,7 @@ export function mountPlayer(root, adapter, { onDone, thinkingMs = 2400 } = {}) {
     getValue = () => order.map((o) => o.id);
     ready = () => moved;
     keyHandler = (e) => e.key === 'Enter' && ready() && submit(getValue());
-    return h('div', null, list, h('p', { class: 'small muted center', text: 'sürükle ya da oklarla sırala (en üst = en önemli/sevdiğin)' }));
+    return h('div', null, list, h('p', { class: 'small muted center', text: 'sürükle ya da oklarla sırala (en üste en önemlisini ya da en sevdiğini koy)' }));
   }
 
   function textInput(q, changed) {

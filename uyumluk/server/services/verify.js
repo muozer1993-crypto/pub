@@ -29,8 +29,8 @@ export function lastCheck(v) {
   return m ? { reason: m[1], method: m[2] } : null;
 }
 
-const NICK_FORMAT = 'bu bir ekşi nicki gibi durmuyor (harf, rakam, boşluk ve . _ \' - olabilir; en fazla 60 karakter)';
-const NICK_FOREIGN = 'nickinde ekşi\'nin kullanmadığı bir harf var (kiril ya da tam genişlikli harf gibi). nickini ekşi\'de göründüğü gibi, latin harflerle yaz.';
+const NICK_FORMAT = 'bu bir ekşi nick\'i gibi durmuyor (harf, rakam, boşluk ve . _ \' - olabilir; en fazla 60 karakter)';
+const NICK_FOREIGN = 'nick\'inde ekşi\'nin kullanmadığı bir harf var (kiril ya da tam genişlikli harf gibi). nick\'ini ekşi\'de göründüğü gibi, latin harflerle yaz.';
 
 export function makeVerify({ cfg, db, auth }) {
   const now = () => cfg.now();
@@ -40,9 +40,9 @@ export function makeVerify({ cfg, db, auth }) {
 
   async function start({ nick, password, adult }) {
     if (!isValidNick(nick)) throw new HttpError(400, hasForeignLetters(nick) ? NICK_FOREIGN : NICK_FORMAT);
-    if (/I/.test(String(nick))) throw new HttpError(400, 'nickini ekşi\'deki gibi küçük harfle yaz (büyük "I" ı mı i mi anlaşılmıyor)');
+    if (/I/.test(String(nick))) throw new HttpError(400, 'nick\'ini ekşi\'deki gibi küçük harfle yaz (büyük "I" ı mı, i mi, anlaşılmıyor)');
     checkPassword(password);
-    if (adult !== true) throw new HttpError(400, '18 yaşından büyük olduğunu onaylaman lazım');
+    if (adult !== true) throw new HttpError(400, '18 yaşını doldurduğunu onaylaman lazım');
     const n = normalizeNick(nick);
     const key = nickKey(cfg.secret, n);
     const existing = db.get('SELECT banned FROM users WHERE nick_key = ?', key);
@@ -151,7 +151,7 @@ export function makeVerify({ cfg, db, auth }) {
     if (method === 'entry' && !parseEntryRef(entryRef, cfg.eksiBaseUrls)) throw new HttpError(400, failMessage('bad_entry'));
     if (cfg.verify === 'manual') return { ok: false, message: 'doğrulama şu an admin onayıyla yapılıyor: kodu yerleştirdiysen onaya gönder.', canQueue: true };
     if (v.checks >= MAX_CHECKS) throw new HttpError(429, 'çok fazla deneme, baştan başla');
-    if (v.last_check_at && now() - v.last_check_at < CHECK_GAP_MS) throw new HttpError(429, 'biraz yavaş, birkaç saniye sonra tekrar dene');
+    if (v.last_check_at && now() - v.last_check_at < CHECK_GAP_MS) throw new HttpError(429, 'biraz yavaş ol, birkaç saniye sonra tekrar dene');
     db.run('UPDATE verifications SET checks = checks + 1, last_check_at = ? WHERE id = ?', now(), v.id);
 
     if (cfg.verify === 'dev') return { ok: true, userId: finalize(v, 'dev') };
@@ -199,7 +199,7 @@ export function makeVerify({ cfg, db, auth }) {
     const v = db.get("SELECT * FROM verifications WHERE id = ? AND status = 'queued'", id);
     if (!v) throw new HttpError(404, 'bekleyen doğrulama yok');
     const typed = authorNick == null || String(authorNick).trim() === '' ? v.nick : String(authorNick);
-    if (!isValidNick(typed)) throw new HttpError(400, hasForeignLetters(typed) ? NICK_FOREIGN : 'kanıt sayfasındaki yazar nickini ekşi\'de göründüğü gibi yaz');
+    if (!isValidNick(typed)) throw new HttpError(400, hasForeignLetters(typed) ? NICK_FOREIGN : 'kanıt sayfasındaki yazar nick\'ini ekşi\'de göründüğü gibi yaz');
     if (normalizeNick(typed) !== normalizeNick(v.nick)) throw new HttpError(400, 'kanıttaki yazar bu doğrulamanın nicki değil: onaylama, reddet');
     const userId = finalize(v, 'manual', typed);
     // no plain nicks in the audit log (they would outlive a deleted account)

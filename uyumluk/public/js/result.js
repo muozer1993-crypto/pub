@@ -290,7 +290,7 @@ function shareText(kind, line) {
     const back = d.backUrl ? `${w.back}: ${d.backUrl}` : 'ben de kendi testimi hazırlıyorum, hazır olunca linkini atarım';
     return `selam ${other}, testini çözdüm: ${score}. ${w.mesaj}. ${back} (bkz: karşılıklı uyum)\nsonucum: ${d.url}`;
   }
-  const who = d.viewer === 'owner' ? `${other} testimi çözdü` : `${other} testinden`;
+  const who = d.viewer === 'owner' ? `${other} testimi çözdü` : `${other} ile uyumum`;
   return `${line || w.entry}\n${who}: ${score}\n${d.url}`;
 }
 
@@ -336,7 +336,7 @@ if (entry) {
     refresh();
     const m = modal({
       title: 'paylaşım metni',
-      body: h('div', { class: 'share-box' }, tabs, h('label', { class: 'small muted' }, 'kendi cümlen'), line, out, h('p', { class: 'small muted' }, 'metni düzenleyebilirsin. ekşi "@nick" bağlamıyor, o yüzden düz nick yazdım. (bkz: ekşi sözlük)')),
+      body: h('div', { class: 'share-box' }, tabs, h('label', { class: 'small muted' }, 'kendi cümlen'), line, out, h('p', { class: 'small muted' }, 'metni düzenleyebilirsin. ekşi "@nick"i link yapmıyor, o yüzden düz nick yazdım. (bkz: ekşi sözlük)')),
       actions: [
         h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => m.close() }, 'vazgeç'),
         h(

@@ -89,7 +89,7 @@ function onConflict(msg) {
 const statusEl = h('span', { class: 'save-status', 'aria-live': 'polite' });
 function setSave(s, text) {
   saveState = s;
-  statusEl.textContent = text || { saved: 'kaydedildi ✓', dirty: 'kaydedilmedi…', saving: 'kaydediliyor…', error: 'kaydedilemedi!' }[s];
+  statusEl.textContent = text || { saved: 'kaydedildi ✓', dirty: 'kaydedilecek…', saving: 'kaydediliyor…', error: 'kaydedilemedi!' }[s];
   statusEl.className = `save-status save-${s}`;
 }
 
@@ -559,9 +559,9 @@ function generalCard() {
       h('summary', { text: 'ayarlar' }),
       h('div', { class: 'settings' },
         h('div', { class: 'field' }, h('span', { text: '⛔ kırmızı çizgi ne kadar sert?' }), deal, dealHint),
-        toggle('cevapları görebileyim', s.ownerSeesAnswers, (v) => { s.ownerSeesAnswers = v; touch(); }, 'çözene başlamadan önce söylenir. kapalıysa sadece toplamı görürsün.'),
+        toggle('cevapları görebileyim', s.ownerSeesAnswers, (v) => { s.ownerSeesAnswers = v; touch(); }, 'çözene başlamadan önce söylenir. kapalıysa sadece toplam uyumu görürsün.'),
         toggle('soruların sırasını karıştır', s.shuffleQuestions, (v) => { s.shuffleQuestions = v; touch(); }, 'herkese farklı sırada gelir'),
-        toggle('kırmızı çizgi ipucu', s.showDealbreakerHint, (v) => { s.showDealbreakerHint = v; touch(); }, 'sonuçta "x kırmızı çizgiye takıldın" yazar (hangisi olduğunu söylemez)'),
+        toggle('kırmızı çizgi ipucu', s.showDealbreakerHint, (v) => { s.showDealbreakerHint = v; touch(); }, 'sonuçta "en az bir kırmızı çizgiye bastın" yazar (kaç tane ve hangisi olduğunu söylemez)'),
         toggle('sıralamayı göster', s.showRank, (v) => { s.showRank = v; touch(); }, 'çözen "23 kişi içinde 4." gibi yerini görür'),
         toggle('keşfet\'te göster', s.listed, (v) => { s.listed = v; touch(); }, 'kapalıysa sadece linki olan bulur'),
         field('bitiş notu', outro),
@@ -584,7 +584,7 @@ function questionsSection() {
   return h(
     'section',
     { class: 'b-questions' },
-    h('div', { class: 'b-q-head' }, h('h2', null, 'sorular ', h('span', { class: 'muted', id: 'q-count', text: `(${draft.questions.length}/${LIMITS.questions})` })), h('p', { class: 'muted small', text: '🔒 önem ve işaretleri sadece sen görürsün. çözen sadece soruyu ve seçenekleri görür.' })),
+    h('div', { class: 'b-q-head' }, h('h2', null, 'sorular ', h('span', { class: 'muted', id: 'q-count', text: `(${draft.questions.length}/${LIMITS.questions})` })), h('p', { class: 'muted small', text: '🔒 önemi ve işaretleri sadece sen görürsün. çözen sadece soruyu, notu ve seçenekleri görür.' })),
     list,
     draft.questions.length ? null : h('div', { class: 'empty' }, h('p', { text: 'henüz soru yok. aşağıdan ekle ya da hazır sorulara göz at.' })),
     add,
@@ -674,7 +674,7 @@ function questionCard(q, i) {
     { class: 'qc-tools' },
     h('button', { type: 'button', class: 'icon-btn', title: 'yukarı', 'aria-label': 'yukarı taşı', disabled: i === 0, onclick: () => move(i, -1) }, '▲'),
     h('button', { type: 'button', class: 'icon-btn', title: 'aşağı', 'aria-label': 'aşağı taşı', disabled: i === draft.questions.length - 1, onclick: () => move(i, 1) }, '▼'),
-    h('button', { type: 'button', class: 'icon-btn', title: 'kopyala', 'aria-label': 'soruyu çoğalt', onclick: () => duplicate(i) }, '⧉'),
+    h('button', { type: 'button', class: 'icon-btn', title: 'çoğalt', 'aria-label': 'soruyu çoğalt', onclick: () => duplicate(i) }, '⧉'),
     h('button', { type: 'button', class: 'icon-btn danger-text', title: 'sil', 'aria-label': 'soruyu sil', onclick: () => removeQuestion(i) }, '🗑'),
   );
   li.appendChild(h('div', { class: 'qc-bar' }, headBtn, tools));
@@ -875,7 +875,7 @@ function optionsEditor(q) {
         h('div', { class: 'field' }, h('span', { text: 'hiçbirini seçmezse' }), vibePicker(q.noneVibe, (v) => { q.noneVibe = v; touch(); })),
       ),
     );
-    parts.push(h('p', { class: 'muted small', text: 'çoklu seçimde puan, seçtiklerinin ortalaması. 🚩 ortalamada 2 kat, ⛔ 3 kat sayılır; yani bir red flag iyi seçimlerle kolay kapanmaz.' }));
+    parts.push(h('p', { class: 'muted small', text: 'çoklu seçimde çözenin seçtikleri toplanır: 💖 🌟 +2, 💚 +1, 😐 0, 🚩 -1, ⛔ -3. ⛔ seçmek ayrıca kırmızı çizgi sayılır; iyi seçimlerle kapanmaz.' }));
   }
   parts.push(
     h('div', { class: 'cta-row' },
@@ -890,7 +890,7 @@ function rankEditor(q) {
     'div',
     { class: 'qc-type-body' },
     h('div', { class: 'field' }, h('span', null, 'maddeler ', h('small', { class: 'muted', text: 'bu sıra senin ideal sıran (en üst = 1.). çözene karışık gelir.' })), optionsList(q)),
-    h('p', { class: 'muted small', text: 'puan, çözenin sırasının seninkine ne kadar yakın olduğuna göre (tam aynıysa 100).' }),
+    h('p', { class: 'muted small', text: 'çözenin sırası seninkine ne kadar yakınsa puan o kadar yüksek (tam aynıysa 100).' }),
   );
 }
 
@@ -1024,7 +1024,7 @@ function numberEditor(q) {
     numF(isTime ? 'adım (dk)' : 'adım', () => q.step, (v) => (q.step = v), 'step'),
     isTime ? null : field('birim', textInput(q.unit, (v) => { q.unit = v; redraw(); touch(); }, { maxlength: LIMITS.unit, placeholder: 'cm, kg, yaş…', 'data-fk': 'unit' })),
   );
-  const ideal = h('div', { class: 'row2' }, numF('💖 ideal: en az', () => q.ideal[0], (v) => (q.ideal[0] = v), 'ilo'), numF('💖 ideal: en çok', () => q.ideal[1], (v) => (q.ideal[1] = v), 'ihi'));
+  const ideal = h('div', { class: 'row2' }, numF('💖 ideal: en az', () => q.ideal[0], (v) => (q.ideal[0] = v), 'ilo'), numF('💖 ideal: en fazla', () => q.ideal[1], (v) => (q.ideal[1] = v), 'ihi'));
   const zero = h(
     'div',
     { class: 'row2' },
@@ -1105,7 +1105,7 @@ function curveSvg(q) {
 const TEXT_PRESETS = [
   { label: 'bilsin', right: 2, wrong: -1, hint: 'bilen tam puan, bilemeyen red flag' },
   { label: 'tuzak: bilmesin', right: -1, wrong: 1, hint: 'nerd sevmiyorsan: bilen kaybeder' },
-  { label: 'bilirse altın', right: 3, wrong: 0, hint: 'obscure meme: bilen bonus kapar' },
+  { label: 'bilirse altın', right: 3, wrong: 0, hint: 'az bilinen meme: bilen bonus kapar' },
   { label: 'bilmezse ⛔', right: 2, wrong: -2, hint: 'bunu bilmeyenle olmaz' },
 ];
 
@@ -1148,7 +1148,7 @@ function textEditor(q) {
       r.addEventListener('input', () => { q.tolerance = Number(r.value); out.textContent = `%${Math.round(q.tolerance * 100)}`; touch(); runTest(); });
       tolWrap.appendChild(h('div', { class: 'field' }, h('span', null, 'benzerlik eşiği ', out), r, h('small', { class: 'muted', text: 'düşük = daha affedici' })));
     } else if (q.match === 'number') {
-      tolWrap.appendChild(field('tolerans (±)', numInput(q.tolerance || 0, (v) => { q.tolerance = Math.max(0, v); touch(); runTest(); }, { 'data-fk': 'tol' }), 'örn. 0: tam o sayı; 2: iki aşağı yukarı olur'));
+      tolWrap.appendChild(field('tolerans (±)', numInput(q.tolerance || 0, (v) => { q.tolerance = Math.max(0, v); touch(); runTest(); }, { 'data-fk': 'tol' }), 'örn: 0 = tam o sayı; 2 = iki eksiği de fazlası da olur'));
     }
   };
   drawTol();
@@ -1181,7 +1181,7 @@ function textEditor(q) {
       return;
     }
     const ok = matchText(sanitizeQuestion(q), tester.value);
-    testOut.textContent = ok ? '✓ kabul' : '✗ kabul edilmez';
+    testOut.textContent = ok ? '✓ kabul edilir' : '✗ kabul edilmez';
     testOut.className = `test-out ${ok ? 'ok' : 'no'}`;
   };
   tester.addEventListener('input', runTest);
@@ -1189,7 +1189,7 @@ function textEditor(q) {
   return h(
     'div',
     { class: 'qc-type-body' },
-    h('div', { class: 'field' }, h('span', null, 'kabul edilen cevaplar ', h('small', { class: 'muted', text: '(yazım çeşitlerini de ekle)' })), answersUl, addAns),
+    h('div', { class: 'field' }, h('span', null, 'kabul edilen cevaplar ', h('small', { class: 'muted', text: '(farklı yazılışlarını da ekle)' })), answersUl, addAns),
     h('div', { class: 'row2' }, field('eşleşme', mode, null), field('ipucu yazısı', textInput(q.placeholder, (v) => { q.placeholder = v; touch(); }, { maxlength: LIMITS.placeholder, placeholder: 'örn: kuruş cinsinden', 'data-fk': 'ph' }))),
     modeHint,
     tolWrap,
@@ -1361,7 +1361,7 @@ function shareModal(url, first, warnings) {
   const nick = data.ownerNick || '';
   let kind = 'entry';
   const lineInput = h('textarea', { class: 'input share-line', rows: 2, maxlength: 300, 'aria-label': 'kendi cümlen' });
-  lineInput.value = `${draft.title}: tek hak var, doğru/yanlış söylemiyor, sadece uyumu gösteriyor. sonucunu ekran görüntüsüyle atın.`;
+  lineInput.value = `${draft.title}: tek hak var, doğru/yanlış söylemiyor, sadece uyumu gösteriyor. sonucunuzu ekran görüntüsüyle atın.`;
   const pre = h('pre', { class: 'entry-pre share-pre' });
   const tabs = h('div', { class: 'share-tabs', role: 'tablist' });
   const lineField = h('label', { class: 'field share-line-field' }, h('span', { class: 'field-label', text: 'kendi cümlen (değiştirebilirsin)' }), lineInput);
@@ -1387,7 +1387,7 @@ function shareModal(url, first, warnings) {
         tabs,
         lineField,
         pre,
-        h('p', { class: 'small muted', text: 'link kısaltıcı kullanma, ekşi sever ama çözenler sevmez. (bkz: tinyurl korkusu)' }),
+        h('p', { class: 'small muted', text: 'link kısaltıcı kullanma, ne ekşi sever ne de çözenler. (bkz: tinyurl korkusu)' }),
         h('button', { class: 'btn btn-sm btn-ghost', onclick: async () => toast((await copyText(pre.textContent)) ? 'metin kopyalandı' : 'kopyalanamadı', 'ok') }, 'metni kopyala'),
       ),
       warnings.length ? h('div', { class: 'note' }, h('p', { class: 'small', text: 'not: bunlar engel değil ama bir bak:' }), h('ul', { class: 'issues' }, warnings.map((w) => h('li', { class: w.level === 'info' ? 'info' : 'warn', text: `${w.qi >= 0 ? `soru ${w.qi + 1}: ` : ''}${w.msg}` })))) : null,
