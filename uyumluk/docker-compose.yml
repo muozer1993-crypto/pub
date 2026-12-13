@@ -1,0 +1,22 @@
+# Example: docker compose up -d
+# Put a TLS-terminating reverse proxy (caddy, nginx...) in front and set PUBLIC_URL to its https address.
+# Admin commands run inside the container: docker compose exec uyumluk node scripts/admin.js stats
+services:
+  uyumluk:
+    build: .
+    image: uyumluk:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      PUBLIC_URL: https://uyumluk.example
+      ADMIN_NICKS: benim nickim
+      TRUST_PROXY: "1"
+      # EKSI_VERIFY: manual       # if ekşi blocks the server, every verification goes to the admin queue
+      # SECRET: ...               # optional; otherwise generated once into /data/secret.key
+    volumes:
+      - uyumluk-data:/data
+
+volumes:
+  uyumluk-data:

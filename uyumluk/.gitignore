@@ -5,3 +5,6 @@ data/
 *.db-wal
 secret.key
 .env
+
+# e2e screenshots
+e2e/shots/
