@@ -169,16 +169,48 @@ export function staticDir(dir) {
   };
 }
 
+/**
+ * Number of trusted reverse proxies in front of the app, from TRUST_PROXY:
+ * true / '1' / 'true' is one hop, a number N is N hops, anything else is none.
+ */
+export function proxyHops(v) {
+  if (v === true) return 1;
+  const s = String(v ?? '').trim().toLowerCase();
+  if (s === 'true') return 1;
+  return /^\d{1,2}$/.test(s) ? Number(s) : 0;
+}
+
+/**
+ * Client address. Each proxy appends the address it saw to X-Forwarded-For, so
+ * only the right end is trustworthy: with N trusted hops the Nth entry from the
+ * right was written by the outermost trusted proxy. Everything left of it is
+ * whatever the client sent. Without trusted proxies the socket address is used.
+ */
+export function clientIp(req, hops) {
+  const sock = req.socket.remoteAddress || '';
+  if (!hops) return sock;
+  const list = String(req.headers['x-forwarded-for'] || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!list.length) return sock;
+  const ip = list[Math.max(0, list.length - hops)];
+  return ip.length <= 64 ? ip : sock;
+}
+
+/** SQLITE_BUSY / SQLITE_LOCKED (incl. extended codes): another connection holds the write lock. */
+export function isDbBusy(e) {
+  if (!e || typeof e !== 'object') return false;
+  const c = Number(e.errcode) & 0xff;
+  return c === 5 || c === 6 || /database is locked|SQLITE_BUSY/i.test(String(e.message || ''));
+}
+
 /** Request context with response helpers. */
 export function createContext(req, res, cfg) {
   const url = new URL(req.url, 'http://localhost');
   const cookies = parseCookies(req.headers.cookie);
   const setCookies = [];
-  let ip = req.socket.remoteAddress || '';
-  if (cfg.trustProxy) {
-    const xf = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    if (xf) ip = xf;
-  }
+  const ip = clientIp(req, proxyHops(cfg.trustProxy));
   const ctx = {
     req,
     res,
