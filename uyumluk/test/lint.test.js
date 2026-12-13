@@ -101,6 +101,11 @@ test('social media handles and links only warn', () => {
     assert.equal(contactRisk(s), 'warn', s);
   }
   assert.equal(contactRisk("instagram'a story atarım"), null);
+  // ekşi-style mentions are not contact details: the default title is "@nick ile uyumlu musun?"
+  for (const s of ['@e2e sahip ile uyumlu musun?', '@hede hödö ile uyumlu musun?', "@ssg'ye selam", 'sonunda @kel mahmut.']) {
+    assert.equal(contactRisk(s), null, s);
+  }
+  for (const s of ['@ahmet42', '@ayse.k', 'beni ekle: @mehmet_k.']) assert.equal(contactRisk(s), 'warn', s);
   const quiz = quizWith(filler(4), { intro: 'beni instagram.com/ahmet adresinden takip edin' });
   const v = validateQuiz(quiz);
   assert.equal(v.ok, true);

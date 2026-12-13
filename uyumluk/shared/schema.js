@@ -376,7 +376,18 @@ const EMAIL_OBF_RE = /[\p{L}\p{N}._%+-]+\s*(?:\(at\)|\[at\]|\{at\})\s*[\p{L}\p{N
 const IBAN_RE = /(?<![\p{L}\p{N}])tr\s*\d\d(?:[\s.-]*\d){22}(?![\s.-]*\d)/iu;
 const LINK_RE = /(instagram\.com|instagr\.am|twitter\.com|(?<![\p{L}\p{N}])x\.com\/|t\.me\/|telegram\.(me|org)|snapchat\.com|tiktok\.com|facebook\.com|fb\.com\/|discord\.gg|wa\.me|onlyfans)/iu;
 const PLATFORM_RE = /(?<![\p{L}\p{N}])(insta|instagram|ig|twitter|snap|snapchat|telegram|tg|tiktok|discord)(?:['’]?\p{L}*)\s*(?:[:=-]\s*@?|@)[\p{L}\p{N}_.]{2,}/iu;
-const AT_HANDLE_RE = /(?<![\p{L}\p{N}_.@])@[\p{L}\p{N}_.]{3,30}/u;
+const AT_HANDLE_RE = /(?<![\p{L}\p{N}_.@])@([\p{L}\p{N}_.]{3,30})/gu;
+
+// "@nick" is how ekşi people mention each other (the default title is "@nick ile
+// uyumlu musun?"), so only handles shaped like social media ones count: with "_" or
+// "." inside, or a name followed by digits (ahmet_yilmaz, ayse.k, mehmet42)
+function hasSocialHandle(s) {
+  for (const m of s.matchAll(AT_HANDLE_RE)) {
+    const handle = m[1].replace(/\.+$/, '');
+    if (/[_.]/.test(handle) || /\p{L}\d{2,}$/u.test(handle)) return true;
+  }
+  return false;
+}
 
 // a phone number starts at a digit group: [0 | 90 | 0090] area code (532, 0532,
 // 212 ...), then groups of 2-7 digits. Number puzzles ("2 3 5 7 11 13") do not match.
@@ -407,7 +418,7 @@ export function contactRisk(text) {
   const s = String(text ?? '');
   if (!s) return null;
   if (hasPhone(s) || EMAIL_RE.test(s) || EMAIL_OBF_RE.test(s) || IBAN_RE.test(s)) return 'error';
-  if (LINK_RE.test(s) || PLATFORM_RE.test(s) || AT_HANDLE_RE.test(s)) return 'warn';
+  if (LINK_RE.test(s) || PLATFORM_RE.test(s) || hasSocialHandle(s)) return 'warn';
   return null;
 }
 
