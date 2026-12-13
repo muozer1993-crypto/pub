@@ -16,6 +16,36 @@ export function parseQuiz(json) {
   }
 }
 
+/**
+ * Short content hash of a stored draft (cyrb53). The builder sends back the
+ * revision it last saw, so a stale tab can't silently overwrite newer edits.
+ * The same function lives in public/js/builder.js.
+ */
+export function draftRev(json) {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < json.length; i++) {
+    const c = json.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** Does the revision a client sent match the stored draft (as stored, or as the builder page serves it)? */
+function revMatches(stored, rev) {
+  if (rev === draftRev(stored)) return true;
+  let page = '';
+  try {
+    page = JSON.stringify(sanitizeQuiz(JSON.parse(stored)));
+  } catch {
+    page = JSON.stringify(sanitizeQuiz(EMPTY));
+  }
+  return rev === draftRev(page);
+}
+
 export function makeQuizzes({ cfg, db }) {
   const now = () => cfg.now();
 
@@ -50,11 +80,26 @@ export function makeQuizzes({ cfg, db }) {
     return q;
   }
 
-  function saveDraft(id, owner, input) {
+  /**
+   * Store the draft. With `rev` (the revision the builder last saw) the save
+   * is refused with 409 when the stored draft changed since, e.g. in another tab.
+   */
+  function saveDraft(id, owner, input, rev) {
     const q = owned(id, owner);
+    if (typeof rev === 'string' && rev && !revMatches(q.draft, rev)) {
+      throw new HttpError(409, 'bu test başka bir sekmede değişmiş, sayfayı yenile', { conflict: true });
+    }
     const draft = sanitizeQuiz(input);
     db.run('UPDATE quizzes SET draft = ?, title = CASE WHEN version_id IS NULL THEN ? ELSE title END, draft_dirty = 1, updated_at = ? WHERE id = ?', JSON.stringify(draft), draft.title, now(), q.id);
     return draft;
+  }
+
+  const revOf = (draft) => draftRev(JSON.stringify(draft));
+
+  /** Auto-unlisted by reports and not relisted by an admin since: stays off keşfet. */
+  function heldByModeration(slug) {
+    const last = db.get("SELECT action FROM audit WHERE action IN ('auto_unlist', 'relist') AND detail = ? ORDER BY id DESC LIMIT 1", slug);
+    return !!last && last.action === 'auto_unlist';
   }
 
   function publish(id, owner, input) {
@@ -80,7 +125,7 @@ export function makeQuizzes({ cfg, db }) {
         draft.title,
         vid,
         status,
-        draft.settings.listed ? 1 : 0,
+        draft.settings.listed && !heldByModeration(q.slug) ? 1 : 0,
         ts,
         q.id,
       );
@@ -153,5 +198,5 @@ export function makeQuizzes({ cfg, db }) {
     );
   }
 
-  return { create, owned, saveDraft, publish, setStatus, listOwned, bySlug, version, listed, byOwnerNickPublic };
+  return { create, owned, saveDraft, revOf, publish, setStatus, listOwned, bySlug, version, listed, byOwnerNickPublic };
 }

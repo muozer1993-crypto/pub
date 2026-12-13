@@ -34,6 +34,55 @@ let inflight = null;
 let lastIssues = { errors: [], warnings: [] };
 let lastLint = { best: 0, worst: 0, warnings: [] };
 let lintAll = false;
+let serverRev = draftRev(JSON.stringify(draft || {})); // the stored draft's revision, as this tab last saw it
+let conflict = false; // another tab saved a newer draft: stop autosaving
+const badScale = new Map(); // number question id -> inline error while the typed scale is invalid
+const goodScale = new Map(); // number question id -> last valid { min, max, step, ideal, zero }
+const anchorScale = new Map(); // number question id -> scale + ideal/zero as the creator last set ideal or red lines
+
+/** Content hash of a draft's JSON (cyrb53); same function as draftRev in server/services/quizzes.js. */
+function draftRev(json) {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < json.length; i++) {
+    const c = json.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** What gets saved: number questions whose typed scale is invalid keep their last valid scale. */
+function draftForSave() {
+  if (!badScale.size) return sanitizeQuiz(draft);
+  return sanitizeQuiz({ ...draft, questions: draft.questions.map((q) => (badScale.has(q.id) && goodScale.has(q.id) ? { ...q, ...goodScale.get(q.id) } : q)) });
+}
+
+/** validateQuiz plus the builder's own errors (number scales typed into an invalid state). */
+function checkQuiz(quiz) {
+  const v = validateQuiz(quiz);
+  draft.questions.forEach((q, qi) => {
+    if (badScale.has(q.id)) v.errors.push({ qi, msg: badScale.get(q.id) });
+  });
+  v.ok = v.errors.length === 0;
+  return v;
+}
+
+function onConflict(msg) {
+  conflict = true;
+  saveSoon.cancel();
+  setSave('error', 'başka sekmede değişmiş');
+  if (root.querySelector('.b-conflict')) return;
+  root.prepend(
+    h('div', { class: 'b-conflict', role: 'alert' },
+      h('p', { text: msg || 'bu test başka bir sekmede değişmiş, sayfayı yenile' }),
+      h('p', { class: 'small', text: 'buradaki son değişikliklerin kaydedilmedi; üstüne yazmamak için otomatik kayıt durdu.' }),
+      h('button', { type: 'button', class: 'btn btn-sm', onclick: () => location.reload() }, 'sayfayı yenile'),
+    ),
+  );
+}
 
 // --------------------------------------------------------------------------- saving
 
@@ -46,19 +95,22 @@ function setSave(s, text) {
 
 async function saveNow() {
   if (inflight) await inflight;
+  if (conflict) return false;
   if (savedRev === rev) {
     setSave('saved');
     return true;
   }
   const r = rev;
   setSave('saving');
-  inflight = api('PUT', `/api/quizzes/${meta.id}`, { draft: sanitizeQuiz(draft) })
-    .then(() => {
+  inflight = api('PUT', `/api/quizzes/${meta.id}`, { draft: draftForSave(), rev: serverRev })
+    .then((res) => {
+      if (res && res.rev) serverRev = res.rev;
       savedRev = Math.max(savedRev, r);
       return true;
     })
     .catch((err) => {
-      setSave('error', `kaydedilemedi: ${err.message}`);
+      if (err.status === 409) onConflict(err.message);
+      else setSave('error', `kaydedilemedi: ${err.message}`);
       return false;
     })
     .finally(() => {
@@ -82,37 +134,66 @@ const unsaved = () => rev !== savedRev || !!inflight;
 
 function touch({ qid } = {}) {
   rev++;
-  setSave('dirty');
+  if (!conflict) setSave('dirty'); // after a conflict the notice stays
   saveSoon();
   validateSoon();
   if (qid) refreshHead(qid);
 }
 
 // last-chance save when the tab is hidden or closed (keepalive survives unload)
+const KEEPALIVE_MAX = 60 * 1024; // browsers refuse keepalive bodies over 64 KiB
 function beaconSave() {
-  if (rev === savedRev) return;
+  if (rev === savedRev || conflict || inflight) return; // a running save reschedules itself
+  const body = JSON.stringify({ draft: draftForSave(), rev: serverRev });
+  if (new TextEncoder().encode(body).length > KEEPALIVE_MAX) {
+    // too big for keepalive: save normally while the page is still alive
+    saveSoon.cancel();
+    saveNow();
+    return;
+  }
   saveSoon.cancel();
   const csrf = document.querySelector('meta[name="csrf"]')?.content || '';
   const r = rev;
+  const retry = () => {
+    if (rev !== savedRev && !conflict) {
+      setSave('dirty');
+      saveSoon();
+    }
+    return false;
+  };
   try {
-    fetch(`/api/quizzes/${meta.id}`, {
+    inflight = fetch(`/api/quizzes/${meta.id}`, {
       method: 'PUT',
       keepalive: true,
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, accept: 'application/json' },
-      body: JSON.stringify({ draft: sanitizeQuiz(draft) }),
-    }).then((res) => {
-      if (res.ok) {
-        savedRev = Math.max(savedRev, r);
-        if (savedRev === rev) setSave('saved');
-      }
-    }, () => {});
+      body,
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (res.ok) {
+          if (data && data.rev) serverRev = data.rev;
+          savedRev = Math.max(savedRev, r);
+          if (savedRev === rev) setSave('saved');
+          return true;
+        }
+        if (res.status === 409) {
+          onConflict(data && data.error);
+          return false;
+        }
+        return retry();
+      }, retry)
+      .finally(() => {
+        inflight = null;
+      });
   } catch {
-    // ignore: the beforeunload prompt is the fallback
+    inflight = null;
+    retry(); // the beforeunload prompt stays as the last fallback
   }
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') beaconSave();
+  else if (rev !== savedRev && !conflict) saveSoon();
 });
 window.addEventListener('pagehide', beaconSave);
 window.addEventListener('beforeunload', (e) => {
@@ -127,7 +208,7 @@ window.addEventListener('beforeunload', (e) => {
 
 const validateSoon = debounce(runValidation, 250);
 function runValidation() {
-  lastIssues = validateQuiz(sanitizeQuiz(draft));
+  lastIssues = checkQuiz(sanitizeQuiz(draft));
   runLint(); // edits reach here through validateSoon, so lint is debounced (250 ms) too
   const sum = $('.b-issues', root);
   if (sum) renderIssues(sum);
@@ -669,6 +750,10 @@ function changeType(q, type) {
   fresh.prompt = q.prompt;
   fresh.note = q.note;
   fresh.importance = q.importance;
+  fresh.timeLimit = q.timeLimit;
+  badScale.delete(q.id);
+  goodScale.delete(q.id);
+  anchorScale.delete(q.id);
   if (q.options && fresh.options && (type === 'single' || type === 'multi' || type === 'rank')) {
     fresh.options = q.options.slice(0, LIMITS.options[type][1]).map((o) => ({ ...o, vibe: type === 'rank' ? 0 : o.vibe }));
     while (fresh.options.length < LIMITS.options[type][0]) fresh.options.push({ id: uid('o'), label: '', emoji: '', vibe: 0 });
@@ -715,6 +800,12 @@ function optionRow(q, o, idx, onStructure) {
 function optionsList(q) {
   const ul = h('ul', { class: 'optlist' });
   const onStructure = (focusKey) => {
+    if (q.type === 'multi') {
+      // keep the pick limits inside the option count so the editor shows what gets published
+      const n = q.options.length;
+      q.minPicks = Math.min(q.minPicks || 0, n);
+      if (q.maxPicks) q.maxPicks = Math.min(q.maxPicks, n);
+    }
     rerenderQuestion(q.id);
     touch();
     if (focusKey) setTimeout(() => root.querySelector(`.qc[data-id="${q.id}"] [data-fk="${CSS.escape(focusKey)}"]`)?.focus());
@@ -759,6 +850,15 @@ function bulkAdd(q, onStructure) {
   });
 }
 
+/** Pick-limit field: blank means 0 (none); shows the stored value again after editing. */
+function pickInput(value, onInput, stored, attrs) {
+  const el = numInput(value, onInput, { allowEmpty: true, ...attrs });
+  el.addEventListener('change', () => {
+    el.value = String(stored());
+  });
+  return el;
+}
+
 function optionsEditor(q) {
   const parts = [h('div', { class: 'field' }, h('span', null, 'seçenekler ', h('small', { class: 'muted', text: 'her birini gizlice işaretle: ⛔ 🚩 😐 💚 💖 🌟' })), optionsList(q))];
   parts.push(
@@ -770,8 +870,8 @@ function optionsEditor(q) {
       h(
         'div',
         { class: 'row3' },
-        field('en az', numInput(q.minPicks, (v) => { q.minPicks = Math.max(0, Math.min(n, Math.round(v))); touch(); }, { 'data-fk': 'minp' })),
-        field('en fazla', numInput(q.maxPicks || '', (v) => { q.maxPicks = v === null ? 0 : Math.max(0, Math.min(n, Math.round(v))); touch(); }, { placeholder: 'sınırsız', 'data-fk': 'maxp', allowEmpty: true })),
+        field('en az', pickInput(q.minPicks || '', (v) => { q.minPicks = v === null ? 0 : Math.max(0, Math.min(n, Math.round(v))); touch({ qid: q.id }); }, () => q.minPicks || '', { placeholder: '0', 'data-fk': 'minp' })),
+        field('en fazla', pickInput(q.maxPicks || '', (v) => { q.maxPicks = v === null ? 0 : Math.max(0, Math.min(n, Math.round(v))); touch({ qid: q.id }); }, () => q.maxPicks || '', { placeholder: 'sınırsız', 'data-fk': 'maxp' })),
         h('div', { class: 'field' }, h('span', { text: 'hiçbirini seçmezse' }), vibePicker(q.noneVibe, (v) => { q.noneVibe = v; touch(); })),
       ),
     );
@@ -807,33 +907,112 @@ function timeInput(value, q, onValue, fk) {
   return el;
 }
 
+const UPPER = new Set(['max', 'ihi', 'zhi']);
+const scaleSnap = (q) => ({ min: q.min, max: q.max, step: q.step, ideal: [...q.ideal], zero: [...q.zero] });
+
+/**
+ * Time inputs give 00:00-23:59. Place a time of day on the scale: starting from
+ * the edited value's own day offset, a value below the scale start (or, for upper
+ * bounds, equal to it) means the next day; spans stay within 24 hours.
+ */
+function liftTime(v, old, base, upper) {
+  let x = v + 1440 * Math.max(0, Math.floor((Number(old) || 0) / 1440));
+  while (upper ? x <= base : x < base) x += 1440;
+  while (upper ? x - 1440 > base : x - 1440 >= base) x -= 1440;
+  return x;
+}
+
+/** What is wrong with a number question as typed, or '' when it is fine. */
+function scaleProblem(q) {
+  const ok = (x) => typeof x === 'number' && Number.isFinite(x);
+  if (![q.min, q.max, q.step, ...q.ideal, ...q.zero].every(ok)) return 'sayıları kontrol et';
+  if (q.min > q.max) return 'en düşük en yüksekten büyük olamaz';
+  if (q.min === q.max) return 'en düşük ile en yüksek aynı olamaz';
+  if (q.step <= 0) return 'adım 0’dan büyük olmalı';
+  if (q.step > q.max - q.min) return 'adım, en düşük ile en yüksek arasındaki farktan büyük olamaz';
+  if ((q.max - q.min) / q.step > LIMITS.steps) return `adım çok küçük: en fazla ${LIMITS.steps} adım olabilir`;
+  if (q.ideal[0] > q.ideal[1]) return 'ideal: en az, en çoktan büyük olamaz';
+  if (q.ideal[0] < q.min || q.ideal[1] > q.max) return 'ideal aralık ölçeğin dışına taşıyor';
+  if (q.zero[0] < q.min || q.zero[1] > q.max) return 'kırmızı çizgiler ölçeğin içinde olmalı';
+  if (q.zero[0] > q.ideal[0]) return 'alt kırmızı çizgi idealin üstünde olamaz';
+  if (q.zero[1] < q.ideal[1]) return 'üst kırmızı çizgi idealin altında olamaz';
+  return '';
+}
+
+/**
+ * The scale went from prev to q.min..q.max: keep ideal and red lines if they
+ * still fit, otherwise move them proportionally (never squash them to a point).
+ */
+function refitScale(q, prev) {
+  const vals = [...q.ideal, ...q.zero];
+  if (vals.every((v) => v >= q.min && v <= q.max)) return;
+  const span = prev.max - prev.min || 1;
+  const f = (v) => q.min + ((v - prev.min) / span) * (q.max - q.min);
+  q.ideal = prev.ideal.map(f);
+  q.zero = prev.zero.map(f);
+}
+
 function numberEditor(q) {
   const isTime = q.display === 'time';
   const curve = h('div', { class: 'curve-wrap' });
+  const errEl = h('p', { class: 'b-field-err', role: 'alert', text: badScale.get(q.id) || '' });
+  errEl.hidden = !badScale.has(q.id);
+  if (!badScale.has(q.id)) goodScale.set(q.id, scaleSnap(q));
+  if (!anchorScale.has(q.id) && !badScale.has(q.id)) anchorScale.set(q.id, scaleSnap(q));
   const redraw = () => {
     clear(curve);
-    curve.appendChild(curveSvg(sanitizeQuestion(q)));
-  };
-  const lift = (v, base) => {
-    // time inputs give 00:00-23:59; values below the scale start mean "next day"
-    if (!isTime) return v;
-    let x = v;
-    while (x < base) x += 1440;
-    return x;
+    if (!scaleProblem(q)) curve.appendChild(curveSvg(sanitizeQuestion(q)));
   };
   const upd = (fn) => (v) => {
     fn(v);
     redraw();
     touch();
   };
-  const commit = () => {
+  const showErr = (msg) => {
+    errEl.textContent = msg;
+    errEl.hidden = !msg;
+  };
+  // runs on 'change': never swap or clamp what the creator typed; flag it instead
+  const commit = (fk) => {
+    const isScale = fk === 'min' || fk === 'max' || fk === 'step';
+    // scale edits start again from the ideal and red lines the creator set, so
+    // a passing value (06:00 -> 07:00 -> 06:00) doesn't wear them down
+    const anchor = (isScale && anchorScale.get(q.id)) || goodScale.get(q.id) || scaleSnap(q);
+    const relift = (pair) => [liftTime(pair[0] % 1440, 0, q.min, false), liftTime(pair[1] % 1440, 0, q.min, true)];
+    if (isTime && fk === 'min') q.max = liftTime(q.max % 1440, 0, q.min, true); // keeps its time of day, after the new start
+    const scaleOnly = { ...q, ideal: [q.min, q.min], zero: [q.min, q.max] };
+    const scaleErr = scaleProblem(scaleOnly);
+    if (!scaleErr && isScale) {
+      q.ideal = isTime ? relift(anchor.ideal) : [...anchor.ideal];
+      q.zero = isTime ? relift(anchor.zero) : [...anchor.zero];
+      refitScale(q, anchor);
+    }
+    const msg = scaleErr || scaleProblem(q);
+    if (msg) {
+      badScale.set(q.id, msg);
+      showErr(msg);
+      redraw();
+      touch({ qid: q.id });
+      return;
+    }
+    const wasBad = badScale.delete(q.id);
     const s = sanitizeQuestion(q, new Set(), new Set());
+    const changed = ['min', 'max', 'step'].some((k) => s[k] !== q[k]) || s.ideal.some((v, i) => v !== q.ideal[i]) || s.zero.some((v, i) => v !== q.zero[i]);
     Object.assign(q, { min: s.min, max: s.max, step: s.step, ideal: s.ideal, zero: s.zero });
-    rerenderQuestion(q.id);
+    goodScale.set(q.id, scaleSnap(q));
+    if (!isScale) anchorScale.set(q.id, scaleSnap(q));
+    if (changed || wasBad || fk === 'min' || fk === 'max') {
+      rerenderQuestion(q.id);
+      touch({ qid: q.id });
+    }
   };
   const numF = (label, get, set, fk, hint) => {
-    const input = isTime && fk !== 'step' ? timeInput(get(), q, (v) => upd(set)(fk === 'min' ? v : lift(v, q.min)), fk) : numInput(get(), upd(set), { 'data-fk': fk });
-    input.addEventListener('change', commit);
+    const input =
+      isTime && fk !== 'step'
+        ? timeInput(get(), q, (v) => upd(set)(fk === 'min' ? v : liftTime(v, get(), q.min, UPPER.has(fk))), fk)
+        : numInput(get(), upd(set), { 'data-fk': fk });
+    input.addEventListener('change', () => commit(fk));
+    if (badScale.has(q.id)) input.setAttribute('aria-invalid', 'true');
     return field(label, input, hint);
   };
 
@@ -859,6 +1038,9 @@ function numberEditor(q) {
     field('gösterim', select([['number', 'sayı'], ['time', 'saat (ss:dd)']], q.display, (v) => {
       const was = q.display;
       q.display = v;
+      badScale.delete(q.id);
+      goodScale.delete(q.id);
+      anchorScale.delete(q.id);
       if (v === 'time' && q.max <= 1440 && q.max - q.min < 120) Object.assign(q, { min: 1200, max: 1800, step: 15, ideal: [1380, 1500], zero: [1260, 1680], unit: '' });
       if (v === 'number' && was === 'time') Object.assign(q, { min: 0, max: 10, step: 1, ideal: [4, 6], zero: [1, 9] });
       rerenderQuestion(q.id);
@@ -873,7 +1055,7 @@ function numberEditor(q) {
         )
       : null;
   redraw();
-  return h('div', { class: 'qc-type-body' }, ui, scale, labels, h('h4', { class: 'sub-h', text: 'puanlama' }), ideal, zero, curve, h('p', { class: 'muted small', text: 'ideal aralıkta tam puan; kırmızı çizgiye doğru puan yumuşakça düşer. "direkt ⛔" işaretliyse çizginin ötesi kırmızı çizgi sayılır.' }));
+  return h('div', { class: 'qc-type-body' }, ui, scale, errEl, labels, h('h4', { class: 'sub-h', text: 'puanlama' }), ideal, zero, curve, h('p', { class: 'muted small', text: 'ideal aralıkta tam puan; kırmızı çizgiye doğru puan yumuşakça düşer. "direkt ⛔" işaretliyse çizginin ötesi kırmızı çizgi sayılır.' }));
 }
 
 function curveSvg(q) {
@@ -1121,7 +1303,7 @@ async function publish() {
   if (!(await saveNow())) return toast('kaydedilemedi, tekrar dene', 'error');
   const r0 = rev;
   const quiz = sanitizeQuiz(draft);
-  const v = validateQuiz(quiz);
+  const v = checkQuiz(quiz);
   if (!v.ok) {
     runValidation();
     const box = h('div');
@@ -1139,6 +1321,7 @@ async function publish() {
     meta.status = r.status;
     meta.versionNum = r.num;
     meta.dirty = rev !== r0;
+    serverRev = draftRev(JSON.stringify(quiz)); // publishing stored this draft
     savedRev = Math.max(savedRev, r0);
     if (savedRev === rev) setSave('saved');
     updateStatusBar();

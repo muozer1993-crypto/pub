@@ -370,8 +370,9 @@ export function createApp(cfg) {
   router.put('/api/quizzes/:id', (ctx) => {
     const u = requireUser(ctx);
     limit(ctx, 'qsave', 240, 60e3, u.id);
-    const draft = quizzes.saveDraft(ctx.params.id, u, ctx.body.draft);
-    ctx.json(200, { ok: true, savedAt: cfg.now(), questions: draft.questions.length });
+    // rev: the draft revision the builder last saw; a mismatch answers 409 (edited in another tab)
+    const draft = quizzes.saveDraft(ctx.params.id, u, ctx.body.draft, ctx.body.rev);
+    ctx.json(200, { ok: true, savedAt: cfg.now(), questions: draft.questions.length, rev: quizzes.revOf(draft) });
   });
 
   router.post('/api/quizzes/:id/publish', (ctx) => {

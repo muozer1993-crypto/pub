@@ -2837,3 +2837,32 @@ textarea::placeholder {
     transform: none;
   }
 }
+
+/* builder fixes */
+.b-field-err {
+  margin: 4px 0 8px;
+  color: var(--bad);
+  font-size: 0.9em;
+}
+.b-field-err::before {
+  content: '✗ ';
+}
+.b-field-err[hidden] {
+  display: none;
+}
+.qc input[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.b-conflict {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 2px solid var(--bad);
+  border-radius: 10px;
+}
+.b-conflict p {
+  margin: 0 0 6px;
+}
+.b-conflict p:first-child {
+  font-weight: 700;
+  color: var(--bad);
+}
