@@ -11,6 +11,7 @@ Node.js 22.13 veya üstü gerekir. Bağımlılık yok: `npm install` gerekmez.
 ```sh
 npm start          # http://localhost:3000
 npm test           # birim, HTTP entegrasyon, sahte ekşi ile doğrulama, yönetim komutu
+npm run eksi-check -- 1 ssg   # bu makineden gerçek ekşi okunabiliyor mu (bkz. "Ekşi doğrulaması")
 ```
 
 `NODE_ENV=production` verilmediği sürece site geliştirme modunda açılır (`EKSI_VERIFY=dev`). Bu modda ekşi kontrolü atlanır ve her nick kabul edilir; sayfanın üstünde bunu söyleyen bir uyarı görünür. Bu mod yalnızca yerelde kullanılmalı.
@@ -56,6 +57,16 @@ Hesap `shared/scoring.js` dosyasının başında yazılıdır. Kısaca:
 3. Sunucu o entry'nin veya profilin herkese açık sayfasını çeker. Entry'nin yazarı o nick olmalı ve kod entry'nin kendi metninde geçmeli. Hesap, nick ekşi'de nasıl yazıyorsa o haliyle açılır.
 
 Ekşi'nin resmi bir API'si yok ve site Cloudflare arkasında. Sunucudan gelen istekler bot duvarına takılabilir. Bu durumda sunucu ekşi'ye istek atmayı bir süre durdurur, kullanıcıya da "admin onayına gönder" seçeneği çıkar (`MANUAL_FALLBACK`). Bekleyen doğrulamalar `/admin` sayfasında onaylanır. **Canlıya almadan önce doğrulamanın gerçek sunucudan çalıştığını mutlaka deneyin.** Engellenirse `EKSI_VERIFY=manual` ile her doğrulama admin onayına düşer.
+
+Denemek için tek komut var. Sitenin duracağı makinede çalıştırın, çünkü engel isteğin geldiği adrese göre değişir:
+
+```sh
+npm run eksi-check -- <entry no ya da linki> [nick] [--kod uyumluk-xxxxxx]
+npm run eksi-check -- 1 ssg                                   # herkese açık bir entry ve bir profil
+docker compose exec uyumluk node scripts/eksi-check.js 1 ssg  # konteynerin içinden
+```
+
+Komut, sunucunun kullandığı istemciyle (aynı `EKSI_USER_AGENT`, `EKSI_BASE_URLS`, `EKSI_TIMEOUT_MS`) entry sayfasını ve nick verildiyse profil sayfasını birer kez okur. Giriş yapmaz, veritabanına dokunmaz. Her sayfa için tek satır yazar: `[tamam]` (yazar ve metin okundu), `[engel]` (ekşi bu makineyi bot duvarına aldı), `[yapı]` (sayfa geldi ama beklenen işaretler yok, `server/eksi.js` güncellenmeli), `[ağ]` (istek cevap almadı), `[yok]` (öyle bir sayfa yok). `--kod` verilirse kodun entry metninde ya da biyografide geçip geçmediğine de bakar. Hepsi `[tamam]` ise çıkış kodu `0`, değilse `1` olur.
 
 ## Ayarlar (ortam değişkenleri)
 
@@ -135,8 +146,8 @@ Playwright ve Chromium gerekir (uygulamanın bağımlılığı değildir, ayrıc
 
 ## Bilinen eksikler, sonraki adımlar
 
-- **Ekşi doğrulaması gerçek sunucudan denenmedi.** Ekşi'nin sayfa yapısı ya da bot koruması değişirse otomatik kontrol çalışmaz; o zaman `EKSI_VERIFY=manual` ile admin onayına geçilir.
+- **Ekşi doğrulaması gerçek sunucudan hâlâ denenmedi.** Geliştirme ortamlarının ağı ekşi'ye çıkışa izin vermiyor (26.12.2026'da tekrar denendi, istek ekşi'ye ulaşmadan reddedildi). Koddaki sayfa işaretleri (`li[data-id][data-author]`, `div.content`, `a.entry-author`, `h1#user-profile-title`) açık kaynak ekşi okuyucularının kullandıklarıyla aynı, ama canlı sayfayla karşılaştırılmadı. Sitenin duracağı makinede `npm run eksi-check -- 1 ssg` bunu birkaç saniyede gösterir. Ekşi'nin sayfa yapısı ya da bot koruması değişirse otomatik kontrol çalışmaz; o zaman `EKSI_VERIFY=manual` ile admin onayına geçilir.
 - **Gizlilik**: hassas sorular (din, siyaset, sağlık) için test sağlığı uyarı veriyor, ama çözen için ayrı bir rıza ya da pas seçeneği yok.
 - **Soru bankası**: şablonlar otomatik kontrolden ve ikinci bir doğrulama turundan geçti, yine de bilgi sorularının cevaplarını yayından önce bir insanın okuması iyi olur.
-- **Docker**: imaj bu ortamda derlenmedi (Docker servisi yoktu), dosyalar sadece okunarak kontrol edildi.
+- **Docker**: imaj 26.12.2026'da derlendi ve çalıştırıldı (240 MB, `node` kullanıcısı, `/healthz` 200, sağlık durumu `healthy`, yönetim komutu konteyner içinde çalışıyor, konteyner silinip yeniden açılınca volume'daki veritabanı ve `secret.key` yerinde kalıyor). `docker compose` ve https veren ters proxy ile birlikte denenmedi.
 - **Hukuk**: KVKK aydınlatma metni ve saklama süreleri yazılmadı.
